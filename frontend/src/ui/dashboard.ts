@@ -97,6 +97,7 @@ const REJECT_LABEL: Record<string, string> = {
   notMeasuring: "측정 중이 아닙니다",
   outOfReach: "볼륨 범위를 벗어납니다",
   consoleHeld: "다른 작업이 X32를 쓰고 있습니다",
+  deckPlaying: "재생 중에는 곡을 바꿀 수 없습니다",
 };
 
 /**
@@ -624,7 +625,8 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
           el("span", { class: "r" }),
           title,
         ]) as HTMLButtonElement;
-        row.disabled = state.audioLock || flowOwnsDeck(state.flow);
+        // Note(yoochan.kim): while it plays, another song waits for a pause, as the device has it (the user's list, 2026-12).
+        row.disabled = state.audioLock || flowOwnsDeck(state.flow) || (state.playback === "playing" && !selected);
         if (!selected) row.addEventListener("click", () => write("song", id));
         return row;
       }),

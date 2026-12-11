@@ -81,6 +81,8 @@ export class LibraryPanel {
     // holding the gate owns nothing, so the list stays usable.
     const runOwnsDeck = state !== null && flowOwnsDeck(state.flow);
     const held = state?.adminLock === true && !runOwnsDeck;
+    // Note(yoochan.kim): while the deck plays nothing else is put on; pause first, as the device has it (2026-12).
+    const playing = state?.playback === "playing";
     const playingTrack = state?.deck.source === "track" ? state.deck.id : "";
 
     const panel = this.tracks.filter((track) => this.deckSongs.has(track.id));
@@ -96,7 +98,7 @@ export class LibraryPanel {
       ]),
       el("div", { class: "lib__rows" }, panel.map((track) => {
         const on = state?.deck.source === "song" && state.song === track.id;
-        return this.row(track, panel.indexOf(track) + 1, on, runOwnsDeck, () => this.options.onSelectSong(track.id));
+        return this.row(track, panel.indexOf(track) + 1, on, runOwnsDeck || (playing && !on), () => this.options.onSelectSong(track.id));
       })),
       el("div", { class: "lib__g" }, [
         el("span", { class: "icon" }, [icon("lock", 13)]),
@@ -105,7 +107,7 @@ export class LibraryPanel {
       el("div", { class: "lib__rows" }, [
         ...gated.map((track, at) =>
           // Numbered straight on from the panel songs: it says which of them all this is.
-          this.row(track, panel.length + at + 1, track.id === playingTrack, !held, () => this.options.onPlayTrack(track.id)),
+          this.row(track, panel.length + at + 1, track.id === playingTrack, !held || playing, () => this.options.onPlayTrack(track.id)),
         ),
         ...this.coming(state, panel.length + gated.length + 1),
       ]),

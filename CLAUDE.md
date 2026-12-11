@@ -92,6 +92,9 @@ repo speaks that model end to end rather than translating it.
   deleting asks first through `components/Alert.ts`, a layer above the one Modal
   (question as title, result in a sentence, keys bottom right). The [+] and the
   name and 삭제 controls appear only when `ready.commands` lists them
+- **While the deck plays, no other song or track can be picked** (the user's list,
+  2026-12): the device refuses it with `deckPlaying`, so the panel's songs and the
+  library's rows are closed until it is paused; the song already on stays as it is
 - **A run's player is closed by one rule**, `util/flow.ts` `flowOwnsDeck`: the run's
   status is `playing`, or `holding` with `deckHeld` — the quiet between its music and
   countdown and between notices, which the device refuses as well (the user,
