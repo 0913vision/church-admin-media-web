@@ -36,7 +36,7 @@ The server is modelled as a device that describes itself: it exposes attributes 
 
 | 속성 | 타입 | 접근 | 권한 | 설명 |
 | --- | --- | --- | --- | --- |
-| `playback` | `PlaybackState` | 읽기/쓰기 | any | Whether the deck is playing. Writing it fades in or out and holds the audio lock for the length of the fade. Refused with flowActive while a flow holds the deck (its status playing, or holding with deckHeld): the run was handed the deck and puts it back itself. A flow that only holds the gate is keeping the panel out, not using the deck, so this stays writable then. Refused with levelMatching while a level measurement has the deck. |
+| `playback` | `PlaybackState` | 읽기/쓰기 | any | Whether the deck is playing. Writing it fades in or out and holds the audio lock for the length of the fade. A panel song left paused for hours plays from its beginning again. A panel song left playing at volume 0 for a long while is paused by the server, and its volume put back to the song's own level — the one time the server moves the volume on its own. Refused with flowActive while a flow holds the deck (its status playing, or holding with deckHeld): the run was handed the deck and puts it back itself. A flow that only holds the gate is keeping the panel out, not using the deck, so this stays writable then. Refused with levelMatching while a level measurement has the deck. |
 | `volume` | `number` (0–100) | 읽기/쓰기 | any | Output volume, 0-100, whole numbers — a value with a fraction is rounded rather than refused, since a dragged fader sends the ratio of a pixel to a width. Reports what is *sounding*: while a run plays, this is the level that run was written with, not the one the panel was left at, and the panel's own level comes back with its song. Applies immediately, so it is safe to write continuously while dragging a fader. Refused with flowActive while a flow holds the deck (its status playing, or holding with deckHeld): the run was handed the deck and puts it back itself. A flow that only holds the gate is keeping the panel out, not using the deck, so this stays writable then. Refused with levelMatching while a level measurement has the deck. |
 | `mute` | `MuteState` | 읽기/쓰기 | any | Whether output is muted. Refused with flowActive while a flow holds the deck (its status playing, or holding with deckHeld): the run was handed the deck and puts it back itself. A flow that only holds the gate is keeping the panel out, not using the deck, so this stays writable then. Refused with levelMatching while a level measurement has the deck. |
 | `loop` | `boolean` | 읽기/쓰기 | admin | Whether what is on the deck repeats. Always true unless the gate is held: the panel's two songs are meant to run under a service without ending, and nobody at the panel should be able to stop that. Writable only while the gate is held, and refused with flowActive while a run holds the deck (its status playing, or holding with deckHeld) — it describes what is on the deck, and a run's track made to repeat is a timeline that never finishes. A run merely holding the gate is not using the deck, so this stays writable then. Refused with levelMatching while a level measurement has the deck. Reset to true when the gate opens — like everything else the gate changes, it goes back to the user's state. |
@@ -46,7 +46,7 @@ The server is modelled as a device that describes itself: it exposes attributes 
 | `deck` | `DeckSource` | 읽기 전용 | — | What is on the deck: the panel's own song, or a library track an admin put on. Read-only — song and playTrack are what move it. |
 | `unlockWhenDone` | `boolean` | 읽기/쓰기 | admin | Whether the music stopping also releases the gate, restoring the user's song on the way out. For putting one piece on and walking away. 'Stopping' means either the track running out or musicEndsAt arriving — with loop on, only the latter can ever happen. Writable only while a *person* is holding the gate — during a run the gate is the run's and there is no hold to arm, so this is refused with flowActive. False again once the gate opens. |
 | `musicEndsAt` | `MusicEnd` | 읽기/쓰기 | admin | When the music an admin put on should stop. This is what makes a repeating track finite: looping audio has no end of its own, so without it a gate held over that music is held until somebody comes back. A client should ask the moment loop is switched on, and while the answer is undecided say plainly — in words, not as an alarm — that nothing will stop by itself. Reaching an instant stops the music and puts the user's song back; the gate goes too if unlockWhenDone is on. Writable only while a *person* is holding the gate, for the same reason unlockWhenDone is; refused with flowActive during a run. Undecided again once the gate opens. |
-| `song` | `string` | 읽기/쓰기 | any | Id of the selected song, one of the ids listed in ready.songs. Writing it fades out, switches, and restores that song's remembered position, paused. It is an id rather than a fixed set because which songs exist, and what they are called, is the server's to say. Refused with flowActive while a flow holds the deck (its status playing, or holding with deckHeld): the run was handed the deck and puts it back itself. A flow that only holds the gate is keeping the panel out, not using the deck, so this stays writable then. Refused with levelMatching while a level measurement has the deck. |
+| `song` | `string` | 읽기/쓰기 | any | Id of the selected song, one of the ids listed in ready.songs. Writing it switches to that song at its beginning, paused, at the song's own level: no song keeps its place across a change. Refused with deckPlaying while the deck is playing, so a tap never switches the music under the room — pause first; writing the song already on the deck changes nothing and is not refused. It is an id rather than a fixed set because which songs exist, and what they are called, is the server's to say. Refused with flowActive while a flow holds the deck (its status playing, or holding with deckHeld): the run was handed the deck and puts it back itself. A flow that only holds the gate is keeping the panel out, not using the deck, so this stays writable then. Refused with levelMatching while a level measurement has the deck. |
 | `adminLock` | `boolean` | 읽기/쓰기 | admin | Global gate on non-admin writes. Any admin may release it, it survives disconnects, and it is cleared by a restart. A gate a person engaged also lapses by itself — see adminHold. A run engages the same gate, and a run starting over a person's hold takes it: a scheduled service outranks an ad-hoc lock, and the hold stops counting from that moment rather than expiring later under music that is playing. A run ending while a person has a track only an admin can put on the deck does not release it: it stays, as that person's hold. Releasing it, or a run taking it, ends a level measurement, which puts the deck and the desk back on its way out. |
 | `adminHold` | `Deadline` | 읽기 전용 | — | When a gate a person engaged lapses by itself. It waits for music that has an end — a track that will finish, or one told when to stop — because releasing under a song that is still sounding opens the panel mid-music. Never more than an hour ahead: a panel locked and forgotten is a panel nobody in the building can use, and the person who locked it has usually gone home. Repeating music nobody gave an end to is not cut either: at the lapse its repeat is turned off, it plays out the pass it is in, and the gate opens once it has ended. Lapsing does what releasing does — the user's song comes back with it. A gate a run left as a person's hold counts its hour from the run's end. extendAdminHold pushes it out while somebody is still there. Reads none when the gate is open, and while a flow holds it: a run names its own window and ends on its own. |
 | `audioLock` | `boolean` | 읽기 전용 | — | True while the audio device is mid-transition. Read-only, and it refuses everyone including admins: it guards the device, not permissions. |
@@ -56,6 +56,10 @@ The server is modelled as a device that describes itself: it exposes attributes 
 | `clockOffsetSec` | `number` (-3600–3600) | 읽기/쓰기 | admin | How far ahead of standard time the church clock runs, in seconds, kept to the millisecond — a correction set by pressing a key on the wall clock's flip is rarely a whole second. Negative means behind. Every instant on this wire is read against it, so writing it moves the whole schedule. Refused with adminLocked while the gate is held: a flow holds the gate for its whole run, which makes it impossible to move the clock out from under music that is already playing. Survives restarts. |
 | `console` | `ConsoleInput[]` | 읽기 전용 | — | The inputs this server drives, in the order to show them, each with what the mixing desk itself reports for it. Read-only: enableConsoleInput changes the desk, and the desk's next answer changes this. Each starts unknown and falls back to unknown when the desk stops answering, so a dead console never wears a live face. |
 | `deskUse` | `DeskUse` | 읽기 전용 | — | What the server holds on the X32 for itself (a countdown, a level measurement, or putting back what one left after a restart), what anyone moved there meanwhile, and the notes it keeps of moves it put back. Read-only: the countdown and the level measurement set it, and dismissDeskNote sets a note aside. |
+| `fadeInMs` | `number` (500–10000) | 읽기/쓰기 | admin | How long a fade in takes, in milliseconds: the deck's play, and a run joining a track part-way. Set by an admin within its range and kept across restarts; a fade already under way keeps the length it began with. |
+| `fadeOutMs` | `number` (500–10000) | 읽기/쓰기 | admin | How long a fade out takes, in milliseconds: the deck's pause, and the deck taken from a song that is playing. Set by an admin within its range and kept across restarts. |
+| `devices` | `KnownDevice[]` | 읽기 전용 | — | Every device that has ever connected, one per name, most recently seen first, at most 100 — whether it is connected now, where from, and when it was first and last seen. Kept across restarts. Read-only: devices are added by connecting. |
+| `volumePresets` | `VolumeMove[]` | 읽기/쓰기 | admin | Volume moves an admin keeps at hand, in the order to show them, at most 8 — each run with moveVolume. Kept across restarts. |
 
 ## 명령 (인자를 받는 동작)
 
@@ -203,7 +207,7 @@ Take a track out of the library and delete its audio file. Refused with deckSong
 
 권한: admin
 
-Put a library track on the deck, paused at its start, at its own level — the same act as writing the song attribute, for the tracks that are not among ready.songs. Playing it is a separate write to playback. Refused with adminUnlocked unless the gate is held: while the panel is open it shows the song it thinks is playing, and a track it never chose would make that a lie. Refused with flowActive while a run holds the deck (its status playing, or holding with deckHeld) — a run holds the gate, so that first check passes during a service and this one is what keeps the deck the run's. While a run only holds the gate this is allowed, and what it puts on is faded out when the run's own music comes due; the run goes back to the deck it was handed, not to the track somebody put on during its quiet half. Releasing the gate takes the track off and puts the user's song back. Refused with levelMatching while a level measurement has the deck, and with noticeTrack for a countdown track — only a flow's countdown plays those.
+Put a library track on the deck, paused at its start, at its own level — the same act as writing the song attribute, for the tracks that are not among ready.songs. Playing it is a separate write to playback. Refused with adminUnlocked unless the gate is held: while the panel is open it shows the song it thinks is playing, and a track it never chose would make that a lie. Refused with flowActive while a run holds the deck (its status playing, or holding with deckHeld) — a run holds the gate, so that first check passes during a service and this one is what keeps the deck the run's. While a run only holds the gate this is allowed, and what it puts on is faded out when the run's own music comes due; the run goes back to the deck it was handed, not to the track somebody put on during its quiet half. Releasing the gate takes the track off and puts the user's song back. Refused with levelMatching while a level measurement has the deck, with deckPlaying while the deck is playing (pause first, as with a song), and with noticeTrack for a countdown track — only a flow's countdown plays those.
 
 | 필드 | 타입 | 설명 |
 | --- | --- | --- |
@@ -271,6 +275,16 @@ Set one desk note aside once a person has read it. It changes nothing on the des
 | 필드 | 타입 | 설명 |
 | --- | --- | --- |
 | `id` | `string` | Note id from the deskUse attribute |
+
+### `moveVolume`
+
+권한: admin
+
+Move the volume to a level over a stretch of time, the way a hand slides a fader; the volume attribute follows it as it goes, and the level it ends at is kept like any volume write. A volume write meanwhile takes over and ends the move, as does a song change or anything taking the deck. Refused with flowActive or levelMatching while a run or a measurement has the deck, deviceBusy during a fade, and invalidValue for a move outside VolumeMove's ranges.
+
+| 필드 | 타입 | 설명 |
+| --- | --- | --- |
+| `move` | `VolumeMove` |  |
 
 ## 열거형
 
@@ -454,6 +468,27 @@ What the server is doing with the X32 for itself, and what it keeps from earlier
 | --- | --- | --- |
 | `holds` | `DeskHold[]` | What it holds right now. Empty when it holds nothing. |
 | `notes` | `DeskNote[]` | Records of moves it has put back, oldest first. Empty when there are none. |
+
+### KnownDevice
+
+A device that has connected to this server, by the name it gave at hello, like a router's list of clients. One entry per name.
+
+| 필드 | 타입 | 설명 |
+| --- | --- | --- |
+| `name` | `string` | The name it gave at hello, e.g. 'Pro14' or '관리자 웹' |
+| `address` | `string` | The network address it last connected from |
+| `firstSeen` | `string` | Instant it first connected |
+| `lastSeen` | `string` | Instant it last connected or left |
+| `connected` | `boolean` | Whether it is connected now |
+
+### VolumeMove
+
+A volume move: to a level over a stretch of time, the way a hand slides a fader. The level changes evenly along the volume's own 0-100 scale, which is the fader's shape.
+
+| 필드 | 타입 | 설명 |
+| --- | --- | --- |
+| `to` | `number` | The level it ends at, 0-100, a whole number |
+| `overMs` | `number` | How long the move takes, in milliseconds, 0 to 60000; 0 is at once |
 
 ## 클라이언트 → 서버
 

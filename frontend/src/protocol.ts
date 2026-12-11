@@ -330,6 +330,34 @@ export interface DeskUse {
 }
 
 /**
+ * A device that has connected to this server, by the name it gave at hello, like a
+ * router's list of clients. One entry per name.
+ */
+export interface KnownDevice {
+  /** The name it gave at hello, e.g. 'Pro14' or '관리자 웹' */
+  name: string;
+  /** The network address it last connected from */
+  address: string;
+  /** Instant it first connected */
+  firstSeen: string;
+  /** Instant it last connected or left */
+  lastSeen: string;
+  /** Whether it is connected now */
+  connected: boolean;
+}
+
+/**
+ * A volume move: to a level over a stretch of time, the way a hand slides a fader. The
+ * level changes evenly along the volume's own 0-100 scale, which is the fader's shape.
+ */
+export interface VolumeMove {
+  /** The level it ends at, 0-100, a whole number */
+  to: number;
+  /** How long the move takes, in milliseconds, 0 to 60000; 0 is at once */
+  overMs: number;
+}
+
+/**
  * One part of the X32 the server has set aside: while it uses it, and if the desk did
  * not take its old values back when it finished, until it does. Every setting it
  * changed goes back to what it held before, whatever anyone moved meanwhile.
@@ -704,11 +732,14 @@ export const FlowStatusKind = {
 export const ATTRIBUTES = {
   /**
    * Whether the deck is playing. Writing it fades in or out and holds the audio lock
-   * for the length of the fade. Refused with flowActive while a flow holds the deck
-   * (its status playing, or holding with deckHeld): the run was handed the deck and
-   * puts it back itself. A flow that only holds the gate is keeping the panel out, not
-   * using the deck, so this stays writable then. Refused with levelMatching while a
-   * level measurement has the deck.
+   * for the length of the fade. A panel song left paused for hours plays from its
+   * beginning again. A panel song left playing at volume 0 for a long while is paused
+   * by the server, and its volume put back to the song's own level — the one time the
+   * server moves the volume on its own. Refused with flowActive while a flow holds the
+   * deck (its status playing, or holding with deckHeld): the run was handed the deck
+   * and puts it back itself. A flow that only holds the gate is keeping the panel out,
+   * not using the deck, so this stays writable then. Refused with levelMatching while
+   * a level measurement has the deck.
    */
   playback: { access: 'rw', permission: 'any' },
   /**
@@ -790,14 +821,17 @@ export const ATTRIBUTES = {
    */
   musicEndsAt: { access: 'rw', permission: 'admin' },
   /**
-   * Id of the selected song, one of the ids listed in ready.songs. Writing it fades
-   * out, switches, and restores that song's remembered position, paused. It is an id
-   * rather than a fixed set because which songs exist, and what they are called, is
-   * the server's to say. Refused with flowActive while a flow holds the deck (its
-   * status playing, or holding with deckHeld): the run was handed the deck and puts it
-   * back itself. A flow that only holds the gate is keeping the panel out, not using
-   * the deck, so this stays writable then. Refused with levelMatching while a level
-   * measurement has the deck.
+   * Id of the selected song, one of the ids listed in ready.songs. Writing it switches
+   * to that song at its beginning, paused, at the song's own level: no song keeps its
+   * place across a change. Refused with deckPlaying while the deck is playing, so a
+   * tap never switches the music under the room — pause first; writing the song
+   * already on the deck changes nothing and is not refused. It is an id rather than a
+   * fixed set because which songs exist, and what they are called, is the server's to
+   * say. Refused with flowActive while a flow holds the deck (its status playing, or
+   * holding with deckHeld): the run was handed the deck and puts it back itself. A
+   * flow that only holds the gate is keeping the panel out, not using the deck, so
+   * this stays writable then. Refused with levelMatching while a level measurement has
+   * the deck.
    */
   song: { access: 'rw', permission: 'any' },
   /**
@@ -873,6 +907,29 @@ export const ATTRIBUTES = {
    * level measurement set it, and dismissDeskNote sets a note aside.
    */
   deskUse: { access: 'ro' },
+  /**
+   * How long a fade in takes, in milliseconds: the deck's play, and a run joining a
+   * track part-way. Set by an admin within its range and kept across restarts; a fade
+   * already under way keeps the length it began with.
+   */
+  fadeInMs: { access: 'rw', permission: 'admin', range: { min: 500, max: 10000 } },
+  /**
+   * How long a fade out takes, in milliseconds: the deck's pause, and the deck taken
+   * from a song that is playing. Set by an admin within its range and kept across
+   * restarts.
+   */
+  fadeOutMs: { access: 'rw', permission: 'admin', range: { min: 500, max: 10000 } },
+  /**
+   * Every device that has ever connected, one per name, most recently seen first, at
+   * most 100 — whether it is connected now, where from, and when it was first and last
+   * seen. Kept across restarts. Read-only: devices are added by connecting.
+   */
+  devices: { access: 'ro' },
+  /**
+   * Volume moves an admin keeps at hand, in the order to show them, at most 8 — each
+   * run with moveVolume. Kept across restarts.
+   */
+  volumePresets: { access: 'rw', permission: 'admin' },
 } as const;
 export type AttributeName = keyof typeof ATTRIBUTES;
 
@@ -1020,7 +1077,8 @@ export const COMMANDS = {
    * on is faded out when the run's own music comes due; the run goes back to the deck
    * it was handed, not to the track somebody put on during its quiet half. Releasing
    * the gate takes the track off and puts the user's song back. Refused with
-   * levelMatching while a level measurement has the deck, and with noticeTrack for a
+   * levelMatching while a level measurement has the deck, with deckPlaying while the
+   * deck is playing (pause first, as with a song), and with noticeTrack for a
    * countdown track — only a flow's countdown plays those.
    */
   selectTrack: { permission: 'admin' },
@@ -1086,6 +1144,15 @@ export const COMMANDS = {
    * Refused with invalidValue for a note that is not there.
    */
   dismissDeskNote: { permission: 'admin' },
+  /**
+   * Move the volume to a level over a stretch of time, the way a hand slides a fader;
+   * the volume attribute follows it as it goes, and the level it ends at is kept like
+   * any volume write. A volume write meanwhile takes over and ends the move, as does a
+   * song change or anything taking the deck. Refused with flowActive or levelMatching
+   * while a run or a measurement has the deck, deviceBusy during a fade, and
+   * invalidValue for a move outside VolumeMove's ranges.
+   */
+  moveVolume: { permission: 'admin' },
 } as const;
 export type CommandName = keyof typeof COMMANDS;
 
@@ -1093,11 +1160,14 @@ export type CommandName = keyof typeof COMMANDS;
 export interface State {
   /**
    * Whether the deck is playing. Writing it fades in or out and holds the audio lock
-   * for the length of the fade. Refused with flowActive while a flow holds the deck
-   * (its status playing, or holding with deckHeld): the run was handed the deck and
-   * puts it back itself. A flow that only holds the gate is keeping the panel out, not
-   * using the deck, so this stays writable then. Refused with levelMatching while a
-   * level measurement has the deck.
+   * for the length of the fade. A panel song left paused for hours plays from its
+   * beginning again. A panel song left playing at volume 0 for a long while is paused
+   * by the server, and its volume put back to the song's own level — the one time the
+   * server moves the volume on its own. Refused with flowActive while a flow holds the
+   * deck (its status playing, or holding with deckHeld): the run was handed the deck
+   * and puts it back itself. A flow that only holds the gate is keeping the panel out,
+   * not using the deck, so this stays writable then. Refused with levelMatching while
+   * a level measurement has the deck.
    */
   playback: PlaybackState;
   /**
@@ -1179,14 +1249,17 @@ export interface State {
    */
   musicEndsAt: MusicEnd;
   /**
-   * Id of the selected song, one of the ids listed in ready.songs. Writing it fades
-   * out, switches, and restores that song's remembered position, paused. It is an id
-   * rather than a fixed set because which songs exist, and what they are called, is
-   * the server's to say. Refused with flowActive while a flow holds the deck (its
-   * status playing, or holding with deckHeld): the run was handed the deck and puts it
-   * back itself. A flow that only holds the gate is keeping the panel out, not using
-   * the deck, so this stays writable then. Refused with levelMatching while a level
-   * measurement has the deck.
+   * Id of the selected song, one of the ids listed in ready.songs. Writing it switches
+   * to that song at its beginning, paused, at the song's own level: no song keeps its
+   * place across a change. Refused with deckPlaying while the deck is playing, so a
+   * tap never switches the music under the room — pause first; writing the song
+   * already on the deck changes nothing and is not refused. It is an id rather than a
+   * fixed set because which songs exist, and what they are called, is the server's to
+   * say. Refused with flowActive while a flow holds the deck (its status playing, or
+   * holding with deckHeld): the run was handed the deck and puts it back itself. A
+   * flow that only holds the gate is keeping the panel out, not using the deck, so
+   * this stays writable then. Refused with levelMatching while a level measurement has
+   * the deck.
    */
   song: string;
   /**
@@ -1262,6 +1335,29 @@ export interface State {
    * level measurement set it, and dismissDeskNote sets a note aside.
    */
   deskUse: DeskUse;
+  /**
+   * How long a fade in takes, in milliseconds: the deck's play, and a run joining a
+   * track part-way. Set by an admin within its range and kept across restarts; a fade
+   * already under way keeps the length it began with.
+   */
+  fadeInMs: number;
+  /**
+   * How long a fade out takes, in milliseconds: the deck's pause, and the deck taken
+   * from a song that is playing. Set by an admin within its range and kept across
+   * restarts.
+   */
+  fadeOutMs: number;
+  /**
+   * Every device that has ever connected, one per name, most recently seen first, at
+   * most 100 — whether it is connected now, where from, and when it was first and last
+   * seen. Kept across restarts. Read-only: devices are added by connecting.
+   */
+  devices: KnownDevice[];
+  /**
+   * Volume moves an admin keeps at hand, in the order to show them, at most 8 — each
+   * run with moveVolume. Kept across restarts.
+   */
+  volumePresets: VolumeMove[];
 }
 export type StatePatch = Partial<State>;
 
@@ -1276,6 +1372,9 @@ export type WriteRequest =
   | { field: 'song'; value: string }
   | { field: 'adminLock'; value: boolean }
   | { field: 'clockOffsetSec'; value: number }
+  | { field: 'fadeInMs'; value: number }
+  | { field: 'fadeOutMs'; value: number }
+  | { field: 'volumePresets'; value: VolumeMove[] }
   ;
 
 /** One invoke runs one command, so command and args stay in step. */
@@ -1302,6 +1401,7 @@ export type InvokeRequest =
   | { command: 'cancelLevelMatch'; args: Record<string, never> }
   | { command: 'revertLevelMatch'; args: Record<string, never> }
   | { command: 'dismissDeskNote'; args: { id: string } }
+  | { command: 'moveVolume'; args: { move: VolumeMove } }
   ;
 
 /** C2S event names */
