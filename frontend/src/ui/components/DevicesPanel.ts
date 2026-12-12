@@ -5,6 +5,8 @@ import { icon } from "../icons.js";
 export interface DevicesPanelOptions {
   /** Asked to grant or take away admin; the dashboard asks first. */
   onAdmin: (device: KnownDevice, admin: boolean) => void;
+  /** Asked to take a device off the list; the dashboard asks first. */
+  onForget: (device: KnownDevice) => void;
 }
 
 /** "12월 6일 11:52", or without the time for the day a device first came. */
@@ -28,27 +30,30 @@ function addressOf(address: string): string {
  * 2026-12-11: "열 헤더가 관리자이고 체크로 그냥 풀고 빼고"). A device known only by its name
  * cannot be granted, since a name is only what a device says about itself, and it says
  * 버전 미달 there. The small line under a name is its key's first 8 hex, which tells two
- * devices of one name apart.
+ * devices of one name apart. 삭제 is the 곡 설정 list's, offered only for a device not
+ * connected now, which is all the media server takes off.
  */
 export class DevicesPanel {
   readonly el: HTMLElement;
   private readonly count = el("small", {});
   private readonly rows = el("div", {});
   private canGrant = false;
+  private canForget = false;
   private devices: KnownDevice[] = [];
 
   constructor(private readonly options: DevicesPanelOptions) {
     this.el = el("div", { class: "devs" }, [
       el("div", { class: "devs__t" }, [el("span", { textContent: "기기" }), this.count]),
-      el("div", { class: "devs__r devs__r--h" }, ["이름", "상태", "주소", "처음 접속", "관리자"].map((label) =>
+      el("div", { class: "devs__r devs__r--h" }, ["이름", "상태", "주소", "처음 접속", "관리자", ""].map((label) =>
         el("span", { textContent: label }))),
       this.rows,
     ]);
   }
 
-  /** Whether this server grants admin to a device; an older one shows no boxes. */
-  setCanGrant(canGrant: boolean): void {
+  /** What this server lets an admin do with a device; an older one shows no boxes and no 삭제. */
+  setCommands(canGrant: boolean, canForget: boolean): void {
     this.canGrant = canGrant;
+    this.canForget = canForget;
     this.render();
   }
 
@@ -76,7 +81,15 @@ export class DevicesPanel {
       el("span", { class: "devs__a num", textContent: addressOf(device.address) }),
       el("span", { class: "devs__f num", textContent: dayOf(device.firstSeen, false) }),
       el("span", { class: "devs__k" }, [this.adminCell(device)]),
+      this.forgetCell(device),
     ]);
+  }
+
+  private forgetCell(device: KnownDevice): HTMLElement {
+    if (!this.canForget || device.connected) return el("span", { class: "devs__x" });
+    const remove = el("button", { class: "textbtn textbtn--bad", type: "button", textContent: "삭제" });
+    remove.addEventListener("click", () => this.options.onForget(device));
+    return el("span", { class: "devs__x" }, [remove]);
   }
 
   private adminCell(device: KnownDevice): HTMLElement {

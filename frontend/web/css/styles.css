@@ -556,7 +556,7 @@ button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--slot); }
 .devs { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px 4px; }
 .devs__t { display: flex; align-items: baseline; gap: 10px; font-size: 16.5px; font-weight: 600; padding-bottom: 12px; }
 .devs__t small { font-size: 13.5px; font-weight: 400; color: var(--c-fnt); }
-.devs__r { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.2fr) 130px 110px 110px; align-items: center;
+.devs__r { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.2fr) 130px 110px 110px 44px; align-items: center;
            gap: 16px; min-height: 56px; border-top: 1px solid var(--line); font-size: 15.5px; }
 .devs__r--h { min-height: 36px; font-size: 13.5px; color: var(--c-fnt); }
 /* Lifted 3px: with the key line under it the name's ink sat 2-3.5px low (measured). */
@@ -570,6 +570,10 @@ button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--slot); }
 .devs__none { font-size: 13.5px; color: var(--c-fnt); }
 /* The column says 관리자; a row's box needs no word of its own but on a phone, which has no header. */
 .devs__kl { display: none; }
+/* 삭제 grey until pointed at, as in 곡 설정. */
+.devs__x { text-align: right; }
+.devs__x .textbtn { font-size: 13.5px; padding: 4px 2px; margin-right: -2px; color: var(--c-fnt); }
+.devs__x .textbtn:hover { color: var(--bad); }
 
 /* ================= clock tab ================= */
 .clockpanel { display: contents; }
@@ -1515,11 +1519,12 @@ body.has-modal { overflow: hidden; }
   .presetrow { padding-left: 0; }
   .devs { padding: 16px 16px 4px; }
   .devs__r--h { display: none; }
-  .devs__r { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n k" "s s" "a a"; row-gap: 2px; padding: 12px 0; }
+  .devs__r { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n k" "s s" "a x"; row-gap: 2px; padding: 12px 0; }
   .devs__n { grid-area: n; }
   .devs__k { grid-area: k; }
   .devs__s { grid-area: s; }
   .devs__a { grid-area: a; }
+  .devs__x { grid-area: x; }
   .devs__f { display: none; }
   .devs__kl { display: inline; }
   /* Note(yoochan.kim): each way the clock is moved on a line of its own, its three steps sharing the width, 보정 제거 under them. */

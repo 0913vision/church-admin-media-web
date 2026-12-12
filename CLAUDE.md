@@ -111,7 +111,8 @@ repo speaks that model end to end rather than translating it.
 - **기기 tab** (`components/DevicesPanel.ts`, from the `devices` attribute): every device
   that has connected, newest first; the 관리자 column is a box for a device with a key
   (`grantDeviceAdmin`/`revokeDeviceAdmin`, asked first) and 버전 미달 for one known only
-  by its name
+  by its name. 삭제 at a row's end (`forgetDevice`, asked first, grey until pointed at as in
+  곡 설정) only for a device not connected now, the one kind the media server takes off
 - **The X32 bands** (`components/DeskBands.ts`, in the X32 tab and the dashboard's X32
   card, from the `deskUse` attribute; the user, 2026-11-13): yellow (Atlassian's Banner
   warning, `--dh-warn`) while the server holds part of the desk, with the row whose

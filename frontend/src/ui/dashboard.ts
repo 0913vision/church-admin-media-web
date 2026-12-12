@@ -102,6 +102,7 @@ const REJECT_LABEL: Record<string, string> = {
   outOfReach: "볼륨 범위를 벗어납니다",
   consoleHeld: "다른 작업이 X32를 쓰고 있습니다",
   deckPlaying: "재생 중에는 곡을 바꿀 수 없습니다",
+  deviceConnected: "접속 중인 기기는 삭제할 수 없습니다",
 };
 
 /** The most presets the media server keeps (volumePresets, at most 6: six fit one row on a phone). */
@@ -622,7 +623,18 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
         onAction: () => guard(deviceApi.invoke({ command: "revokeDeviceAdmin", args: { id: target.id } })),
       });
   };
-  const devicesPanel = new DevicesPanel({ onAdmin: askDeviceAdmin });
+  const askForgetDevice = (target: KnownDevice): void => {
+    askFirst.open({
+      title: `‘${target.name}’${objectParticle(target.name)} 삭제하시겠습니까?`,
+      message: target.admin
+        ? "목록에서 빠지고 관리자 권한도 없어집니다. 다시 접속하면 새 기기로 올라옵니다."
+        : "목록에서 빠집니다. 다시 접속하면 새 기기로 올라옵니다.",
+      action: "삭제",
+      tone: "danger",
+      onAction: () => guard(deviceApi.invoke({ command: "forgetDevice", args: { id: target.id } })),
+    });
+  };
+  const devicesPanel = new DevicesPanel({ onAdmin: askDeviceAdmin, onForget: askForgetDevice });
 
   const systemPanel = new SystemPanel({
     onOpenFile: (title, body) => confirm.open(title, body, () => {}, [], "lg"),
@@ -1023,7 +1035,7 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     canMove = link.commands.includes("moveVolume");
     deckTools.classList.toggle("is-hidden", !canMove);
     renderVolrow();
-    devicesPanel.setCanGrant(link.commands.includes("grantDeviceAdmin"));
+    devicesPanel.setCommands(link.commands.includes("grantDeviceAdmin"), link.commands.includes("forgetDevice"));
   };
 
   let songTitles = new Map<string, string>();
