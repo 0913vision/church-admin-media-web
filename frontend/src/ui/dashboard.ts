@@ -3,8 +3,8 @@ import { asScheduledFlow, deviceApi, scheduleApi } from "../api/device.js";
 import { subscribeEvents } from "../api/events.js";
 import type { Rejection, SystemStats } from "../api/events.js";
 import { UnauthorizedError } from "../api/http.js";
-import { MuteState } from "../protocol.js";
-import type { State, StatePatch, Track } from "../protocol.js";
+import { ATTRIBUTES as ATTRIBUTE_RANGES, MuteState } from "../protocol.js";
+import type { KnownDevice, State, StatePatch, Track } from "../protocol.js";
 import { Store } from "../state/store.js";
 import type { Dashboard, Link } from "../state/store.js";
 import { BLANK, el } from "../util/dom.js";
@@ -28,8 +28,11 @@ import { TransportControls } from "./components/TransportControls.js";
 import { icon } from "./icons.js";
 import { countdownAudio, flowOwnsDeck, isCountdownAudio } from "../util/flow.js";
 import { LibraryPanel } from "./components/LibraryPanel.js";
+import { scaleFader } from "./components/faderScale.js";
+import { VolumeMoveControl } from "./components/VolumeMove.js";
+import { DevicesPanel } from "./components/DevicesPanel.js";
 
-type ViewKey = "overview" | "player" | "schedule" | "console" | "clock" | "system" | "logs";
+type ViewKey = "overview" | "player" | "schedule" | "console" | "clock" | "devices" | "system" | "logs";
 
 // Note(yoochan.kim): the machine and its logs are two tabs, not one. A log line is
 // long and there are hundreds of them, and sharing a page with the host's own
@@ -40,6 +43,7 @@ const NAV: { key: ViewKey; label: string; icon: string }[] = [
   { key: "clock", label: "시계", icon: "clock" },
   { key: "schedule", label: "자동 진행", icon: "music" },
   { key: "console", label: "X32", icon: "sliders" },
+  { key: "devices", label: "기기", icon: "phone" },
   { key: "system", label: "시스템", icon: "cpu" },
   { key: "logs", label: "로그", icon: "logs" },
 ];
@@ -99,6 +103,20 @@ const REJECT_LABEL: Record<string, string> = {
   consoleHeld: "다른 작업이 X32를 쓰고 있습니다",
   deckPlaying: "재생 중에는 곡을 바꿀 수 없습니다",
 };
+
+/** The most presets the media server keeps (volumePresets, at most 6: six fit one row on a phone). */
+const MAX_PRESETS = 6;
+
+/** How the deck's level is moved: by hand on the fader, or to a level over a time. Remembered per browser. */
+type DeckMode = "fader" | "move";
+
+function savedDeckMode(): DeckMode {
+  try {
+    return localStorage.getItem("deckMode") === "move" ? "move" : "fader";
+  } catch {
+    return "fader";
+  }
+}
 
 /**
  * The device's state, but only once every attribute has arrived. Until then
@@ -239,7 +257,13 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
   // --- controls ---
   const transport = new TransportControls({ onToggle: (next) => write("playback", next) });
   const fader = new Fader({ onInput: sendVolume });
+  scaleFader(fader.el);
   const mute = muteChip((next) => write("mute", next ? MuteState.MUTED : MuteState.UNMUTED));
+  // Note(yoochan.kim): stopping a move is writing the level it has reached; the media server ends a move on any volume write.
+  const mover = new VolumeMoveControl({
+    onMove: (move) => guard(deviceApi.invoke({ command: "moveVolume", args: { move } })),
+    onStop: () => write("volume", store.attribute("volume", 0)),
+  });
   const schedulePanel = new SchedulePanel({
     onStart: (flowId) => {
       scheduleApi.start(flowId).catch((err) => {
@@ -494,6 +518,112 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     confirm.open("음악을 언제 멈추시겠습니까", body, () => {}, [], "sm");
   };
 
+  /**
+   * 재생기 설정: how long the deck fades, and the volume presets 이동 offers.
+   *
+   * Note(yoochan.kim): drawn as 곡 설정 is, hairline rows written together by 저장, since
+   * these too are read against each other. Times are seconds here and milliseconds on
+   * the wire.
+   */
+  const openDeckSettings = (): void => {
+    const device = store.dashboard.device;
+    const fadeRange = ATTRIBUTE_RANGES.fadeInMs.range;
+    const seconds = (ms: number): string => (ms / 1000).toFixed(1);
+    const box = (value: string): HTMLInputElement => {
+      const input = el("input", { class: "editor__input", type: "number", value, inputMode: "decimal" }) as HTMLInputElement;
+      input.addEventListener("input", () => input.classList.remove("is-bad"));
+      return input;
+    };
+    const unit = (input: HTMLInputElement, word: string): HTMLElement =>
+      el("span", { class: "dset__v" }, [input, el("span", { textContent: word })]);
+
+    const fadeIn = box(device.fadeInMs === undefined ? "" : seconds(device.fadeInMs));
+    const fadeOut = box(device.fadeOutMs === undefined ? "" : seconds(device.fadeOutMs));
+    const presets = (device.volumePresets ?? []).map((move) => ({ to: box(String(move.to)), over: box(seconds(move.overMs)) }));
+
+    const list = el("div", {});
+    const add = el("button", { class: "textbtn dset__add", type: "button" }, [icon("plus", 16), el("span", { textContent: "프리셋 추가" })]);
+    const drawPresets = (): void => {
+      list.replaceChildren(...presets.map((preset, index) => {
+        const remove = el("button", { class: "textbtn textbtn--bad", type: "button", textContent: "삭제" });
+        remove.addEventListener("click", () => {
+          presets.splice(index, 1);
+          drawPresets();
+        });
+        return el("div", { class: "dset__p" }, [
+          el("span", { class: "num", textContent: String(index + 1) }),
+          el("span", { class: "dset__v" }, [preset.to, el("span", { textContent: "으로" }), preset.over, el("span", { textContent: "초" })]),
+          remove,
+        ]);
+      }));
+      add.classList.toggle("is-hidden", presets.length >= MAX_PRESETS);
+    };
+    add.addEventListener("click", () => {
+      // Note(yoochan.kim): a new one starts at the level sounding now, the one a person is most likely moving from.
+      presets.push({ to: box(String(store.attribute("volume", 0))), over: box("2.0") });
+      drawPresets();
+    });
+    drawPresets();
+
+    const body = el("div", { class: "dset" }, [
+      el("div", { class: "dset__r" }, [el("span", { class: "dset__l", textContent: "페이드 인" }), unit(fadeIn, "초")]),
+      el("div", { class: "dset__r" }, [el("span", { class: "dset__l", textContent: "페이드 아웃" }), unit(fadeOut, "초")]),
+      el("div", { class: "dset__h", textContent: "볼륨 프리셋" }),
+      list,
+      add,
+    ]);
+
+    const close = el("button", { class: "btn", type: "button", textContent: "닫기" });
+    close.addEventListener("click", () => confirm.close());
+    const save = el("button", { class: "btn btn--go", type: "button", textContent: "저장" });
+    save.addEventListener("click", () => {
+      // Note(yoochan.kim): a value out of range is marked where it is, and nothing is sent.
+      const read = (input: HTMLInputElement, ok: (value: number) => boolean): number | null => {
+        const value = Number(input.value);
+        const good = input.value.trim() !== "" && Number.isFinite(value) && ok(value);
+        input.classList.toggle("is-bad", !good);
+        return good ? value : null;
+      };
+      const inSec = read(fadeIn, (s) => s * 1000 >= fadeRange.min && s * 1000 <= fadeRange.max);
+      const outSec = read(fadeOut, (s) => s * 1000 >= fadeRange.min && s * 1000 <= fadeRange.max);
+      const moves = presets.map((preset) => ({
+        to: read(preset.to, (to) => Number.isInteger(to) && to >= 0 && to <= 100),
+        over: read(preset.over, (s) => s >= 0 && s <= 60),
+      }));
+      if (inSec === null || outSec === null || moves.some((move) => move.to === null || move.over === null)) return;
+
+      confirm.close();
+      // Only what moved: every write is a broadcast to every screen.
+      const inWire = Math.round(inSec * 1000);
+      const outWire = Math.round(outSec * 1000);
+      if (inWire !== device.fadeInMs) write("fadeInMs", inWire);
+      if (outWire !== device.fadeOutMs) write("fadeOutMs", outWire);
+      const nextPresets = moves.map((move) => ({ to: move.to!, overMs: Math.round(move.over! * 1000) }));
+      if (JSON.stringify(nextPresets) !== JSON.stringify(device.volumePresets ?? [])) write("volumePresets", nextPresets);
+    });
+    confirm.open("재생기 설정", body, () => {}, [close, save], "fit");
+  };
+
+  /** Granting or taking away a device's admin, asked first in the words of what it lets that device do. */
+  const askDeviceAdmin = (target: KnownDevice, admin: boolean): void => {
+    askFirst.open(admin
+      ? {
+        title: `‘${target.name}’에 관리자 권한을 주시겠습니까?`,
+        message: "이 기기는 비밀번호 없이 관리자로 접속하고, 관리자 잠금 중에도 앱으로 재생기를 쓸 수 있습니다.",
+        action: "권한 주기",
+        tone: "go",
+        onAction: () => guard(deviceApi.invoke({ command: "grantDeviceAdmin", args: { id: target.id } })),
+      }
+      : {
+        title: `‘${target.name}’의 관리자 권한을 빼시겠습니까?`,
+        message: "이 기기는 바로 일반 기기로 돌아가고, 관리자 잠금 중에는 앱으로 재생기를 쓸 수 없습니다.",
+        action: "권한 빼기",
+        tone: "danger",
+        onAction: () => guard(deviceApi.invoke({ command: "revokeDeviceAdmin", args: { id: target.id } })),
+      });
+  };
+  const devicesPanel = new DevicesPanel({ onAdmin: askDeviceAdmin });
+
   const systemPanel = new SystemPanel({
     onOpenFile: (title, body) => confirm.open(title, body, () => {}, [], "lg"),
   });
@@ -633,6 +763,56 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     );
   };
 
+  // Note(yoochan.kim): how the level is moved, and the deck's own settings, at the card's top
+  // right (mockup, 2026-12-11). 이동 has no fader: 목표, 시간 and [이동] stand where it was.
+  let deckMode = savedDeckMode();
+  let canMove = false;
+  const modeKeys = new Map<DeckMode, HTMLButtonElement>();
+  const modeSwitch = el("div", { class: "segctl" }, (["fader", "move"] as const).map((mode) => {
+    const key = el("button", { type: "button", textContent: mode === "fader" ? "페이더" : "이동" });
+    key.addEventListener("click", () => setDeckMode(mode));
+    modeKeys.set(mode, key);
+    return key;
+  }));
+  const deckCog = el("button", { class: "lib__cog", type: "button", title: "재생기 설정" }, [icon("cog", 16)]);
+  deckCog.addEventListener("click", () => openDeckSettings());
+  const deckTools = el("div", { class: "deck__tools is-hidden" }, [modeSwitch, deckCog]);
+  // Note(yoochan.kim): a speaker rather than the word. The row already reads as
+  // a level — a slider, a number, a mute key — so the label was only telling
+  // the reader something the shape of the row had said already.
+  const volIcon = el("span", { class: "volrow__l", title: "볼륨" }, [icon("volume", 22)]);
+  const volrow = el("div", { class: "volrow" });
+  const presetSlot = el("div", {}, [mover.presetRow]);
+  const narrow = window.matchMedia("(max-width: 767px)");
+  const renderVolrow = (): void => {
+    const move = canMove && deckMode === "move";
+    modeKeys.forEach((key, mode) => key.classList.toggle("on", mode === deckMode));
+    volrow.classList.toggle("volrow--move", move);
+    presetSlot.classList.toggle("is-hidden", !move);
+    if (!move) {
+      volrow.replaceChildren(volIcon, fader.el, fader.valueEl, mute.el);
+      return;
+    }
+    // Note(yoochan.kim): on a phone 음소거 is already a full-width key under the row, so [이동] stands beside it.
+    if (narrow.matches) {
+      volrow.replaceChildren(volIcon, mover.fields, fader.valueEl, el("div", { class: "volrow__pair" }, [mover.go, mute.el]));
+    } else {
+      mover.fields.append(mover.go);
+      volrow.replaceChildren(volIcon, mover.fields, fader.valueEl, mute.el);
+    }
+  };
+  const setDeckMode = (mode: DeckMode): void => {
+    deckMode = mode;
+    try {
+      localStorage.setItem("deckMode", mode);
+    } catch {
+      // A private window keeps no settings; the mode still changes for this page.
+    }
+    renderVolrow();
+  };
+  narrow.addEventListener("change", renderVolrow);
+  renderVolrow();
+
   const dashDeck = el("div", { class: "deck" }, [
     // Note(yoochan.kim): the chip is a line of its own, not stacked under the title inside
     // this row. Stacked, the block beside the play key was two lines tall and the
@@ -640,17 +820,11 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     el("div", { class: "deck__top" }, [
       transport.el,
       deckSong,
+      deckTools,
     ]),
     meta.el,
-    el("div", { class: "volrow" }, [
-      // Note(yoochan.kim): a speaker rather than the word. The row already reads as
-      // a level — a slider, a number, a mute key — so the label was only telling
-      // the reader something the shape of the row had said already.
-      el("span", { class: "volrow__l", title: "볼륨" }, [icon("volume", 22)]),
-      fader.el,
-      fader.valueEl,
-      mute.el,
-    ]),
+    volrow,
+    presetSlot,
     // Note(yoochan.kim): inside the card. Beside it, the rule floated on the page.
     el("div", { class: "deck__songs" }, [songRadios]),
   ]);
@@ -702,6 +876,7 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     schedule: el("section", { class: "view" }, [schedulePanel.el, ...schedulePanel.below()]),
     console: el("section", { class: "view" }, [consolePanel.el]),
     clock: el("section", { class: "view" }, [clockPanel.el]),
+    devices: el("section", { class: "view" }, [devicesPanel.el]),
     player: el("section", { class: "view" }, [
       el("div", { class: "player" }, [deckOnPlayer, libraryPanel.el]),
     ]),
@@ -845,6 +1020,10 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     libraryPanel.setCanAdd(link.commands.includes("addTrack"));
     libraryPanel.setCanMeasure(link.commands.includes("matchTrackLevel") && link.commands.includes("applyLevelMatch"));
     canEditTracks = link.commands.includes("renameTrack") && link.commands.includes("deleteTrack");
+    canMove = link.commands.includes("moveVolume");
+    deckTools.classList.toggle("is-hidden", !canMove);
+    renderVolrow();
+    devicesPanel.setCanGrant(link.commands.includes("grantDeviceAdmin"));
   };
 
   let songTitles = new Map<string, string>();
@@ -876,6 +1055,7 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     flowPanel.setTracks(tracks);
   };
 
+  let shownPresets: State["volumePresets"] | null = null;
   const renderDevice = (patch: StatePatch): void => {
     const device = deviceOf(patch);
     if (!device.known) return;
@@ -904,6 +1084,14 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     fader.setDisabled(deckHeld);
     transport.update(state);
     mute.set(state.mute === MuteState.MUTED, deckHeld);
+    mover.setVolume(state.volume);
+    mover.setDisabled(deckHeld);
+    // Note(yoochan.kim): not ATTRIBUTES, so a server from before them still draws the deck; a patch keeps the array it had.
+    if (patch.volumePresets && patch.volumePresets !== shownPresets) {
+      shownPresets = patch.volumePresets;
+      mover.setPresets(shownPresets);
+    }
+    if (patch.devices) devicesPanel.setDevices(patch.devices);
 
     adminLocked = state.adminLock;
     // A state, not an instruction: this chip says what the gate is, and pressing
@@ -996,6 +1184,7 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
       if (levelMatch.onRejected(rejection)) return;
       if (rejection.target === "addTrack") fetchAsked = false;
       if (rejection.target === "deleteTrack") deleting.clear();
+      if (rejection.target === "moveVolume") mover.refused();
       showRejection(rejection);
     },
     onSystem: renderSystem,

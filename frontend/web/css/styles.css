@@ -488,6 +488,89 @@ button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--slot); }
 .slider.is-muted i { background: var(--bad); }
 .volrow__n.is-muted { color: var(--bad); }
 
+/* Note(yoochan.kim): the deck's fader reads two ways, the level above it and the decibels below it at their
+   true places on the X32 fader's shape, so the ruler moves up to the level and dB keeps its own ticks
+   (mockup, 2026-12-11; the dB in the same strength as the level, "연할 필요가 있나"). */
+.volrow .slider { margin: 24px 0 26px; }
+.volrow .slider::after { content: none; }
+.volrow .slider::before {
+  content: ""; position: absolute; left: -1px; right: -1px; bottom: calc(100% + 5px); height: 6px;
+  background: repeating-linear-gradient(90deg, var(--c-mut) 0 2px, transparent 2px calc((100% - 2px) / 10));
+}
+.vscale, .dbscale { position: absolute; left: 0; right: 0; pointer-events: none; }
+.vscale { bottom: calc(100% + 13px); height: 14px; }
+.dbscale { top: calc(100% + 5px); height: 22px; }
+.vscale > span, .dbscale > span {
+  position: absolute; transform: translateX(-50%); font-size: 11px; line-height: 14px; color: var(--c-mut);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.dbscale > b { position: absolute; top: 0; width: 2px; height: 6px; margin-left: -1px; background: var(--c-mut); }
+.dbscale > span { top: 8px; }
+.vscale > span.start, .dbscale > span.start { transform: none; left: -1px !important; }
+.vscale > span.end, .dbscale > span.end { transform: none; left: auto !important; right: -1px; }
+
+/* The deck's own keys: how the level is moved, and its settings. */
+.deck__top:has(> .deck__tools:not(.is-hidden)) { grid-template-columns: auto 1fr auto; }
+.deck__tools { display: flex; align-items: center; gap: 6px; }
+.deck__tools .segctl { width: 136px; }
+.deck__tools .lib__cog { margin-left: 0; }
+
+/* 이동: 목표, 시간 and [이동] where the fader was; each field carries its words inside one box (shadcn's input group). */
+.movefields { display: flex; align-items: center; gap: 8px; }
+.movefields .btn { height: 32px; min-width: 64px; }
+.ig { display: inline-flex; align-items: center; height: 32px; border: 1px solid var(--cap-line); border-radius: 8px;
+      background: var(--cap); cursor: text; }
+.ig:focus-within { border-color: var(--go); }
+.ig.is-bad { border-color: var(--bad); }
+.ig__a, .ig__z { font-size: 13.5px; font-weight: 500; color: var(--c-mut); white-space: nowrap; }
+.ig__a { padding-left: 10px; }
+.ig__z { padding-right: 10px; }
+.ig input { width: 46px; height: 100%; border: 0; outline: 0; background: transparent; padding: 0 8px; color: var(--c-ink);
+            font: inherit; font-size: 15.5px; text-align: right; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
+.ig input:has(+ .ig__z) { padding-right: 4px; }
+.ig input:disabled { color: var(--c-fnt); }
+.ig input::-webkit-inner-spin-button, .ig input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+/* The presets only fill the fields, so they stand on a quiet row under them, one joined strip in its small size (28px). */
+.presetrow { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-left: 55px; }
+.presetrow > span { font-size: 13.5px; color: var(--c-mut); }
+.segctl--sm { height: 28px; }
+.segctl--sm > button { flex: none; width: 34px; padding: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* 재생기 설정: hairline rows, as 곡 설정. */
+.modal__box--fit { max-width: 100%; }
+.dset { display: flex; flex-direction: column; }
+.dset__r { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 16px; min-height: 52px;
+           border-bottom: 1px solid var(--line); }
+.dset__l { font-size: 15.5px; color: var(--c-ink); }
+.dset__v { display: flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--c-mut); }
+.dset__v .editor__input { width: 64px; height: 32px; text-align: right; font-variant-numeric: tabular-nums; }
+.dset__v .editor__input.is-bad { border-color: var(--bad); }
+.dset__h { margin-top: 20px; padding-bottom: 8px; font-size: 13.5px; color: var(--c-fnt); border-bottom: 1px solid var(--line); }
+.dset__p { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 12px; min-height: 48px;
+           border-bottom: 1px solid var(--line); }
+.dset__p .num { color: var(--c-fnt); font-size: 13.5px; text-align: right; }
+.dset__add { align-self: flex-start; margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; }
+
+/* ================= devices tab ================= */
+/* The last row's own half-height is the rest of the card's bottom margin, measured to match the top. */
+.devs { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px 4px; }
+.devs__t { display: flex; align-items: baseline; gap: 10px; font-size: 16.5px; font-weight: 600; padding-bottom: 12px; }
+.devs__t small { font-size: 13.5px; font-weight: 400; color: var(--c-fnt); }
+.devs__r { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.2fr) 130px 110px 110px; align-items: center;
+           gap: 16px; min-height: 56px; border-top: 1px solid var(--line); font-size: 15.5px; }
+.devs__r--h { min-height: 36px; font-size: 13.5px; color: var(--c-fnt); }
+/* Lifted 3px: with the key line under it the name's ink sat 2-3.5px low (measured). */
+.devs__n { display: flex; flex-direction: column; min-width: 0; }
+.devs__n:has(code) { padding-bottom: 3px; }
+.devs__n b { font-weight: 500; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.devs__n code { font-family: var(--mono); font-size: 11px; line-height: 14px; color: var(--c-fnt); letter-spacing: 0.02em; }
+.devs__s { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--c-mut); font-variant-numeric: tabular-nums; }
+.devs__a, .devs__f { font-size: 13.5px; color: var(--c-mut); font-variant-numeric: tabular-nums; }
+.devs__k .lib__t { height: 32px; padding: 0 8px; margin-left: -8px; }
+.devs__none { font-size: 13.5px; color: var(--c-fnt); }
+/* The column says 관리자; a row's box needs no word of its own but on a phone, which has no header. */
+.devs__kl { display: none; }
+
 /* ================= clock tab ================= */
 .clockpanel { display: contents; }
 .ck { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
@@ -1419,6 +1502,26 @@ body.has-modal { overflow: hidden; }
   /* Note(yoochan.kim): the slider keeps the row and 음소거 takes a line of its own, as wide as the card. */
   .volrow { grid-template-columns: 42px minmax(0, 1fr) 52px; }
   .volrow > .mute { grid-column: 1 / -1; margin-left: 0; width: 100%; }
+  /* Note(yoochan.kim): marks that would crowd each other at a phone's width are left out. */
+  .vscale > span.minor, .dbscale > span.minor { display: none; }
+  .deck__top:has(> .deck__tools:not(.is-hidden)) { grid-template-columns: auto 1fr; }
+  .deck__tools { grid-column: 1 / -1; }
+  .deck__tools .segctl { flex: 1; width: auto; }
+  /* 이동 on a phone: the fields take the speaker's column too, and [이동] pairs with 음소거 under them. */
+  .volrow--move .volrow__l { display: none; }
+  .volrow--move .movefields { grid-column: 1 / 3; gap: 6px; flex-wrap: nowrap; }
+  .volrow__pair { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .volrow__pair .btn, .volrow__pair .mute { width: 100%; height: 32px; margin: 0; }
+  .presetrow { padding-left: 0; }
+  .devs { padding: 16px 16px 4px; }
+  .devs__r--h { display: none; }
+  .devs__r { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n k" "s s" "a a"; row-gap: 2px; padding: 12px 0; }
+  .devs__n { grid-area: n; }
+  .devs__k { grid-area: k; }
+  .devs__s { grid-area: s; }
+  .devs__a { grid-area: a; }
+  .devs__f { display: none; }
+  .devs__kl { display: inline; }
   /* Note(yoochan.kim): each way the clock is moved on a line of its own, its three steps sharing the width, 보정 제거 under them. */
   .ckset { display: grid; grid-template-columns: max-content repeat(3, minmax(0, 1fr)); gap: 8px; }
   .ckset__g, .ckset__g:not(:first-child) { margin: 0; white-space: nowrap; }
