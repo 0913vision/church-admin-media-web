@@ -533,6 +533,13 @@ button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--slot); }
 /* The presets only fill the fields, so they stand on a quiet row under them, one joined strip in its small size (28px). */
 .presetrow { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-left: 55px; }
 .presetrow > span { font-size: 13.5px; color: var(--c-mut); }
+/* Note(yoochan.kim): on a desk the presets stand beside [이동] while the row has room for however many there
+   are, and wrap under the fields when it has not ("우측 공간 많으니 … 가로로", the user, 2026-12-16). */
+.movebox { display: flex; flex-wrap: wrap; align-items: center; column-gap: 20px; row-gap: 10px; min-width: 0; }
+.movebox > .presetrow { margin: 0; padding: 0; }
+.volrow--move { align-items: start; }
+.volrow--move > .volrow__l, .volrow--move > .volrow__n { height: 32px; display: flex; align-items: center; }
+.volrow--move > .volrow__n { justify-content: flex-end; }
 .segctl--sm { height: 28px; }
 .segctl--sm > button { flex: none; width: 34px; padding: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
 

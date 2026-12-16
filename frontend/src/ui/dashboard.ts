@@ -795,12 +795,13 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
   const volIcon = el("span", { class: "volrow__l", title: "볼륨" }, [icon("volume", 22)]);
   const volrow = el("div", { class: "volrow" });
   const presetSlot = el("div", {}, [mover.presetRow]);
+  const moveBox = el("div", { class: "movebox" });
   const narrow = window.matchMedia("(max-width: 767px)");
   const renderVolrow = (): void => {
     const move = canMove && deckMode === "move";
     modeKeys.forEach((key, mode) => key.classList.toggle("on", mode === deckMode));
     volrow.classList.toggle("volrow--move", move);
-    presetSlot.classList.toggle("is-hidden", !move);
+    presetSlot.classList.toggle("is-hidden", !move || !narrow.matches);
     if (!move) {
       volrow.replaceChildren(volIcon, fader.el, fader.valueEl, mute.el);
       return;
@@ -808,9 +809,12 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     // Note(yoochan.kim): on a phone 음소거 is already a full-width key under the row, so [이동] stands beside it.
     if (narrow.matches) {
       volrow.replaceChildren(volIcon, mover.fields, fader.valueEl, el("div", { class: "volrow__pair" }, [mover.go, mute.el]));
+      presetSlot.replaceChildren(mover.presetRow);
     } else {
       mover.fields.append(mover.go);
-      volrow.replaceChildren(volIcon, mover.fields, fader.valueEl, mute.el);
+      // Note(yoochan.kim): the presets join the row, beside the fields where it has room and under them where not (the user, 2026-12-16).
+      moveBox.replaceChildren(mover.fields, mover.presetRow);
+      volrow.replaceChildren(volIcon, moveBox, fader.valueEl, mute.el);
     }
   };
   const setDeckMode = (mode: DeckMode): void => {

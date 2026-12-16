@@ -104,9 +104,10 @@ repo speaks that model end to end rather than translating it.
   card's top right, remembered per browser (`deckMode`). The fader reads the level above
   and dB below at their places on the X32 fader's shape (`components/faderScale.ts`).
   이동 (`components/VolumeMove.ts`) has no fader: 목표, 시간 and [이동] stand where it was,
-  and the numbered presets under them only fill the fields — nothing sounds until [이동]
-  (`moveVolume`), which reads 멈춤 while its own move runs and stops it by writing the
-  level reached. The cog beside it is 재생기 설정: `fadeInMs`/`fadeOutMs` in seconds and
+  and the numbered presets beside them (under them when the row has no room, and always
+  on a phone) only fill the fields — nothing sounds until [이동] (`moveVolume`; a paused
+  song is started at 0 and rises), which reads 멈춤 while its own move runs and stops it
+  by writing the level reached. The cog beside it is 재생기 설정: `fadeInMs`/`fadeOutMs` in seconds and
   up to 6 `volumePresets`. Shown only when `ready.commands` has `moveVolume`
 - **기기 tab** (`components/DevicesPanel.ts`, from the `devices` attribute): every device
   that has connected, newest first; the 관리자 column is a box for a device with a key
