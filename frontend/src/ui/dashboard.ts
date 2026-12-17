@@ -218,7 +218,8 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
    */
   const sendConsole = (input: string, resend: boolean): void => {
     guard(deviceApi.invoke({ command: "enableConsoleInput", args: { input } }));
-    if (!resend) return;
+    // Note(yoochan.kim): an input a person sets the level of has no level of its own to go back to.
+    if (!resend || consoleState.find((entry) => entry.id === input)?.adjustable) return;
     const label = consoleState.find((entry) => entry.id === input)?.label ?? "입력";
     showNotice(`${label} 소리를 기준으로 되돌렸습니다`, true);
   };
