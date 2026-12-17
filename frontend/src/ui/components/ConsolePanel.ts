@@ -121,6 +121,9 @@ export class ConsolePanel {
     let fader = this.faders.get(input.id);
     if (!fader) {
       fader = new Fader({ min: FADER_FLOOR_DB, max: FADER_CEIL_DB, onInput: (db) => this.options.onLevel(input.id, db <= FADER_FLOOR_DB ? -90 : db) });
+      // Note(yoochan.kim): the desk's answers during the drag were held back, so the row catches up as the hand lets go.
+      fader.el.addEventListener("pointerup", () => this.render());
+      fader.el.addEventListener("pointercancel", () => this.render());
       this.faders.set(input.id, fader);
     }
     const read = input.state;
