@@ -1,4 +1,6 @@
 import asyncio
+import json
+import re
 from collections import deque
 from pathlib import Path
 
@@ -52,6 +54,41 @@ async def log() -> dict:
         # file sends you to SSH anyway — which is how a wrong path went unnoticed.
         return {"available": False, "lines": [], "path": str(path), "reason": error.strerror or "읽을 수 없습니다"}
     return {"available": True, "lines": [line.rstrip("\n") for line in lines]}
+
+
+_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_X32_LINES = 2000
+
+
+@router.get("/x32log")
+async def x32log(day: str | None = None) -> dict:
+    """One day of the X32's record, as the media server writes it: a JSON line per change.
+
+    Note(yoochan.kim): the day is checked against the shape of a date before it names a
+    file, so a request can only ever reach a file in that folder. A day nobody asked
+    for, or one already deleted, is the newest one there.
+    """
+    folder = Path(settings.x32_log_dir)
+    try:
+        days = sorted((entry.stem for entry in folder.iterdir() if entry.suffix == ".jsonl" and _DAY.match(entry.stem)), reverse=True)
+    except OSError as error:
+        return {"available": False, "days": [], "day": "", "lines": [], "path": str(folder), "reason": error.strerror or "읽을 수 없습니다"}
+    chosen = day if day is not None and _DAY.match(day) and day in days else (days[0] if days else "")
+    lines: deque = deque(maxlen=_X32_LINES)
+    total = 0
+    if chosen:
+        try:
+            with (folder / f"{chosen}.jsonl").open("r", encoding="utf-8", errors="replace") as handle:
+                for raw in handle:
+                    try:
+                        lines.append(json.loads(raw))
+                    except ValueError:
+                        # Note(yoochan.kim): a line cut short by a stop mid-write is one line lost, not the day.
+                        continue
+                    total += 1
+        except OSError as error:
+            return {"available": False, "days": days, "day": chosen, "lines": [], "path": str(folder), "reason": error.strerror or "읽을 수 없습니다"}
+    return {"available": True, "days": days, "day": chosen, "lines": list(lines), "cut": total - len(lines)}
 
 
 @router.get("/kernel")

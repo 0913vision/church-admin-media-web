@@ -1,6 +1,7 @@
 import { BLANK, el } from "../../util/dom.js";
 import type { SystemStats } from "../../api/events.js";
 import { http } from "../../api/http.js";
+import { spoken, spokenSetting } from "./DeskBands.js";
 
 /** How long it has been up, in the units the rest of this panel is written in. */
 export function formatUptime(seconds: number): string {
@@ -36,8 +37,85 @@ interface LogPayload {
   reason?: string;
 }
 
-type LogSource = "media" | "kernel";
+type LogSource = "media" | "kernel" | "x32";
 type SortKey = "pid" | "command" | "cpuPercent" | "memPercent";
+
+/** A switch on or off, a level in dB, groups by number, or the number itself. */
+type X32Value = boolean | number | number[];
+
+/** One line of the X32's record, as the media server writes it. */
+type X32Line =
+  | { at: string; by: "state"; answering: boolean }
+  | {
+      at: string;
+      by: string;
+      address: string;
+      strip: string;
+      setting: string;
+      kind: "switch" | "level" | "groups" | "value";
+      from?: X32Value;
+      to: X32Value;
+      overMs?: number;
+      restore?: boolean;
+      client?: string;
+    };
+
+type X32Change = Extract<X32Line, { address: string }>;
+
+/** One day of the record, the days there are (newest first), or why there is none. */
+interface X32Payload {
+  available: boolean;
+  days: string[];
+  day: string;
+  lines: X32Line[];
+  /** Lines at the start of the day left out, the newest kept */
+  cut?: number;
+  path?: string;
+  reason?: string;
+}
+
+type X32Who = "all" | "desk" | "server";
+
+/** Who made a change: the desk's side, or what in the server did, in the X32 tab's words. */
+const X32_BY: Record<string, string> = {
+  desk: "X32에서",
+  state: "상태",
+  countdown: "카운트다운",
+  levelMatch: "볼륨 측정",
+  restart: "되돌림",
+  initialize: "x32 초기화",
+  enable: "켜기",
+  server: "서버",
+};
+
+/** A level as the X32 prints it: −∞ at the bottom, a sign on everything but 0. */
+function decibels(db: number): string {
+  if (db <= -90) return "−∞";
+  const text = Math.abs(db).toFixed(1);
+  return db > 0 ? `+${text}` : db < 0 ? `−${text}` : text;
+}
+
+function x32Value(line: X32Change, value: X32Value): string {
+  if (line.kind === "switch") {
+    // Note(yoochan.kim): a strip's switch is the X32's MUTE key read backwards, so on is 뮤트 꺼짐.
+    const lit = line.setting === "Mute" ? value === false : value === true;
+    return lit ? "켜짐" : "꺼짐";
+  }
+  if (typeof value === "number") return line.kind === "level" ? decibels(value) : String(Math.round(value * 10000) / 10000);
+  if (Array.isArray(value)) return value.length > 0 ? value.join(", ") : "없음";
+  return String(value);
+}
+
+/** A day as the calendar says it: 12월 14일 (주일). */
+function dayInWords(day: string): string {
+  const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
+  const weekday = new Date(year, month - 1, date).getDay();
+  return `${month}월 ${date}일 (${weekday === 0 ? "주일" : DAYS[weekday]})`;
+}
+
+function localDay(at: Date): string {
+  return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
+}
 
 export interface SystemPanelOptions {
   /** Shows a file this panel fetched. The dialog belongs to the page, not to a panel. */
@@ -111,6 +189,16 @@ export class SystemPanel {
   private readonly tabs: Record<LogSource, HTMLButtonElement>;
   private pull: (() => void) | null = null;
   private timer = 0;
+  /** The X32 tab's day and who, above its lines and only on it. */
+  private readonly xbar = el("div", { class: "xlog__bar is-hidden" });
+  private readonly xday = el("span");
+  private readonly xprev = el("button", { type: "button", textContent: "‹", title: "앞 날" }) as HTMLButtonElement;
+  private readonly xnext = el("button", { type: "button", textContent: "›", title: "다음 날" }) as HTMLButtonElement;
+  private readonly xwho: Record<X32Who, HTMLButtonElement>;
+  /** The day asked for; empty is the newest there is, so today follows midnight on its own. */
+  private x32Day = "";
+  private x32Who: X32Who = "all";
+  private x32: X32Payload | null = null;
 
   constructor(private readonly options: SystemPanelOptions = {}) {
     const tab = (key: LogSource, label: string): HTMLButtonElement => {
@@ -119,7 +207,25 @@ export class SystemPanel {
       button.addEventListener("click", () => this.pick(key));
       return button;
     };
-    this.tabs = { media: tab("media", "미디어 서버"), kernel: tab("kernel", "커널") };
+    this.tabs = { media: tab("media", "미디어 서버"), kernel: tab("kernel", "커널"), x32: tab("x32", "X32") };
+
+    // Note(yoochan.kim): which lines, in the log tabs' plain words; a filled cell would say something in the room is on.
+    const who = (key: X32Who, label: string): HTMLButtonElement => {
+      const button = el("button", { type: "button", textContent: label, class: key === this.x32Who ? "on" : "" }) as HTMLButtonElement;
+      button.addEventListener("click", () => {
+        this.x32Who = key;
+        for (const [other, candidate] of Object.entries(this.xwho)) candidate.classList.toggle("on", other === key);
+        this.paintX32();
+      });
+      return button;
+    };
+    this.xwho = { all: who("all", "전체"), desk: who("desk", "X32에서"), server: who("server", "서버") };
+    this.xprev.addEventListener("click", () => this.stepDay(1));
+    this.xnext.addEventListener("click", () => this.stepDay(-1));
+    this.xbar.append(
+      el("div", { class: "xlog__day" }, [this.xprev, this.xday, this.xnext]),
+      el("div", { class: "logtabs" }, Object.values(this.xwho)),
+    );
 
     // What the machine is on the left, what it is running on the right.
     this.el = el("div", { class: "sys" }, [
@@ -146,18 +252,102 @@ export class SystemPanel {
      * names itself twice spends a row on it.
      */
     this.logEl = el("div", { class: "logs" }, [
-      el("div", { class: "logtabs logtabs--page" }, [this.tabs.media, this.tabs.kernel]),
-      el("div", { class: "sys__p" }, [this.log]),
+      el("div", { class: "logtabs logtabs--page" }, [this.tabs.media, this.tabs.kernel, this.tabs.x32]),
+      el("div", { class: "sys__p" }, [this.xbar, this.log]),
     ]);
   }
 
   private pick(source: LogSource): void {
     this.source = source;
     for (const [key, button] of Object.entries(this.tabs)) button.classList.toggle("on", key === source);
+    this.xbar.classList.toggle("is-hidden", source !== "x32");
+    this.log.classList.toggle("xlog", source === "x32");
     // Note(yoochan.kim): a turning mark, not a sentence. Waiting has no news in it,
     // and words here are read as if they were the log's first line.
+    if (source === "x32" && this.x32) this.paintX32();
+    else this.log.replaceChildren(el("div", { class: "log__wait" }, [el("i", { class: "spin" })]));
+    this.pull?.();
+  }
+
+  /** A day of the record arrived; one for a day no longer asked for is dropped. */
+  private takeX32(payload: X32Payload, asked: string): void {
+    if (asked !== this.x32Day) return;
+    this.x32 = payload;
+    if (this.source === "x32") this.paintX32();
+  }
+
+  /** One day older (1) or newer (−1), among the days there are. */
+  private stepDay(by: 1 | -1): void {
+    const days = this.x32?.days ?? [];
+    const next = days[days.indexOf(this.x32?.day ?? "") + by];
+    if (next === undefined) return;
+    this.x32Day = next === days[0] ? "" : next;
+    this.x32 = null;
     this.log.replaceChildren(el("div", { class: "log__wait" }, [el("i", { class: "spin" })]));
     this.pull?.();
+  }
+
+  /** The record of one day, newest first, the who chosen above it. */
+  private paintX32(): void {
+    const payload = this.x32;
+    if (!payload) return;
+    this.xday.replaceChildren(
+      payload.day ? dayInWords(payload.day) : "기록 없음",
+      ...(payload.day === localDay(new Date()) ? [el("small", { textContent: "오늘" })] : []),
+    );
+    const at = payload.days.indexOf(payload.day);
+    this.xprev.disabled = at < 0 || at >= payload.days.length - 1;
+    this.xnext.disabled = at <= 0;
+
+    if (!payload.available) {
+      this.log.replaceChildren(
+        el("div", { class: "log__none" }, [
+          el("span", { textContent: `X32 기록을 읽을 수 없습니다: ${payload.reason ?? "확인해 주십시오"}` }),
+          ...(payload.path === undefined ? [] : [el("code", { textContent: payload.path })]),
+        ]),
+      );
+      return;
+    }
+    // Note(yoochan.kim): reversed before sorting, so lines in one millisecond stay newest first too.
+    const kept = [...payload.lines]
+      .reverse()
+      .filter((line) =>
+        this.x32Who === "all" ? true : this.x32Who === "desk" ? line.by === "desk" : line.by !== "desk" && line.by !== "state",
+      )
+      .sort((a, b) => b.at.localeCompare(a.at));
+    if (kept.length === 0) {
+      const none = payload.lines.length === 0 ? "아직 기록이 없습니다" : "고른 기록이 없습니다";
+      this.log.replaceChildren(el("div", { class: "log__none", textContent: none }));
+      return;
+    }
+    const rows = kept.map((line) => el("div", {}, [
+      el("time", { textContent: line.at.slice(11, 23) }),
+      el("b", {
+        class: line.by === "desk" ? "desk" : line.by === "state" ? "state" : "server",
+        textContent: X32_BY[line.by] ?? line.by,
+      }),
+      el("span", {}, "answering" in line ? [el("em", { textContent: line.answering ? "X32 응답함" : "X32 응답 없음" })] : this.x32Change(line)),
+    ]));
+    // Note(yoochan.kim): the newest are what is kept, so what is left out is the start of the day, said at its end.
+    if (payload.cut) rows.push(el("div", { class: "log__none", textContent: `이 날의 앞쪽 ${payload.cut}줄은 줄였습니다` }));
+    this.log.replaceChildren(...rows);
+  }
+
+  /** What changed, from what to what, and the note beside it: how long a drag took, a putting back, who pressed. */
+  private x32Change(line: X32Change): (Node | string)[] {
+    const what = [spoken(line.strip), spokenSetting(line.setting)].filter(Boolean).join(" ");
+    const from = line.from === undefined ? "" : `${x32Value(line, line.from)} `;
+    const change = `${from}→ ${x32Value(line, line.to)}${line.kind === "level" ? " dB" : ""}`;
+    const notes = [
+      line.overMs === undefined ? "" : `${(line.overMs / 1000).toFixed(1)}초 동안`,
+      line.restore && line.by !== "restart" ? "되돌림" : "",
+      line.client ?? "",
+    ].filter(Boolean);
+    return [
+      el("em", { textContent: what }),
+      change,
+      ...(notes.length > 0 ? [el("i", { textContent: notes.join(" · ") })] : []),
+    ];
   }
 
   /**
@@ -177,6 +367,15 @@ export class SystemPanel {
           .get<LogPayload>("/api/system/kernel")
           .then((payload) => this.paintKernel(payload))
           .catch(() => this.paintKernel({ available: false, lines: [] }));
+      }
+      // Note(yoochan.kim): a past day is read once; only the newest one is still being written.
+      const settled = this.x32Day !== "" && this.x32?.day === this.x32Day;
+      if (this.source === "x32" && !settled) {
+        const day = this.x32Day;
+        http
+          .get<X32Payload>(`/api/system/x32log${day ? `?day=${day}` : ""}`)
+          .then((payload) => this.takeX32(payload, day))
+          .catch(() => this.takeX32({ available: false, days: this.x32?.days ?? [], day, lines: [] }, day));
       }
     };
     // Note(yoochan.kim): the jobs are read once. A crontab is edited by hand every

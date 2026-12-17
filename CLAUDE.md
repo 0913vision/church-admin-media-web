@@ -17,7 +17,7 @@ one scrypt hash covers both, and the browser never sees the media server.
 - **Backend**: `cd backend && .venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8000`
 - **Frontend**: `cd frontend && npm run build` (tsc only, no bundler) or `npm run watch`
 - **Protocol**: `./scripts/sync-protocol.sh [path-to-media-server]` copies the generated bindings in. See below
-- **Environment**: `backend/.env`, all values required (fail-fast): `HOST`, `PORT`, `MEDIA_SERVER_URL`, `ADMIN_PASSWORD_HASH` (the **same** scrypt hash as the media server), `SESSION_SECRET`, `SESSION_MAX_AGE`, `COOKIE_SECURE`, `SCHEDULES_FILE_PATH`, `MEDIA_LOG_PATH` (media server log file, shown in the system tab)
+- **Environment**: `backend/.env`, all values required (fail-fast): `HOST`, `PORT`, `MEDIA_SERVER_URL`, `ADMIN_PASSWORD_HASH` (the **same** scrypt hash as the media server), `SESSION_SECRET`, `SESSION_MAX_AGE`, `COOKIE_SECURE`, `SCHEDULES_FILE_PATH`, `MEDIA_LOG_PATH` (media server log file, shown in the system tab), `X32_LOG_DIR` (the media server's X32 record folder, the log tab's X32 tab)
 
 ## The protocol is not ours
 
@@ -70,7 +70,9 @@ repo speaks that model end to end rather than translating it.
   top processes), this machine's business rather than the device's
 - **`api/system.py`** — the tail of `MEDIA_LOG_PATH`, so "what happened at
   19:30" is on screen instead of behind SSH. Standard time, never church time:
-  a log records when something actually happened
+  a log records when something actually happened. `/x32log?day=` is one day
+  of the X32's record from `X32_LOG_DIR` (the media server writes it, a JSON
+  line per change, 30 days kept), the newest 2000 lines, with the days there are
 - **`security/`** — Node-compatible scrypt verification and signed session cookies
 
 ### Frontend

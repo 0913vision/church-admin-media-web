@@ -132,7 +132,7 @@ function paired(strips: readonly string[]): string[] {
 }
 
 /** A strip as the room says it in a sentence: aux 5/6, 메인 LR, 버스 3. */
-function spoken(strip: string): string {
+export function spoken(strip: string): string {
   const words: [RegExp, string][] = [
     [/^Aux /, "aux "], [/^Ch /, "ch "], [/^FX Return /, "FX 리턴 "], [/^Bus /, "버스 "], [/^Matrix /, "매트릭스 "],
     [/^Main LR$/, "메인 LR"], [/^Mono$/, "모노"], [/^Mute Group /, "뮤트 그룹 "],
@@ -142,7 +142,7 @@ function spoken(strip: string): string {
 }
 
 /** A setting as the room says it in a sentence: 뮤트, 페이더, 버스 3 센드. */
-function spokenSetting(setting: string): string {
+export function spokenSetting(setting: string): string {
   const send = /^(Bus|Matrix) (\d+) Send( Level)?$/.exec(setting);
   if (send) return `${send[1] === "Bus" ? "버스" : "매트릭스"} ${send[2]} 센드${send[3] ? " 레벨" : ""}`;
   const words: Record<string, string> = {
