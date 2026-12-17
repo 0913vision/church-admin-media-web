@@ -41,6 +41,11 @@ export class Fader {
     this.render();
   }
 
+  /** A hand is on it, so whatever draws it should leave it be until it lets go. */
+  get isDragging(): boolean {
+    return this.dragging;
+  }
+
   setValue(value: number): void {
     if (this.dragging) return;
     this.value = clamp(value, this.min, this.max);

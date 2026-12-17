@@ -190,6 +190,11 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     guard(deviceApi.write(field, value));
   };
   const sendVolume = throttle((value: number) => write("volume", value), 60);
+  // Note(yoochan.kim): a desk fader is OSC over Wi-Fi, so a drag sends at most every 100ms, the last step always.
+  const sendLevel = throttle(
+    (input: string, db: number) => guard(deviceApi.invoke({ command: "setConsoleInputLevel", args: { input, db } })),
+    100,
+  );
 
   /** What the library holds, kept for the settings dialog to open onto. */
   let libraryTracks: Track[] = [];
@@ -228,7 +233,7 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
   const initializeConsole = (): void => {
     askFirst.open({
       title: "본당 음향을 예배와 동일하게 변경하시겠습니까?",
-      message: "모든 입력이 켜지고, 메인과 매트릭스가 예배 레벨로 바뀝니다.",
+      message: "외부입력을 뺀 모든 입력이 켜지고, 메인과 매트릭스가 예배 레벨로 바뀝니다.",
       action: "변경",
       tone: "go",
       onAction: () => {
@@ -292,6 +297,7 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
   const today = (): string => instantOf(church.now()).slice(0, 10);
   const consolePanel = new ConsolePanel({
     onEnable: (input, resend) => sendConsole(input, resend),
+    onLevel: (input, db) => sendLevel(input, db),
     onInitialize: () => initializeConsole(),
     onDismissNote: dismissNote,
     today,

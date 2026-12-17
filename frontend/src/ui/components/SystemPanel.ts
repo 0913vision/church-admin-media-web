@@ -85,6 +85,7 @@ const X32_BY: Record<string, string> = {
   restart: "되돌림",
   initialize: "x32 초기화",
   enable: "켜기",
+  level: "볼륨 조절",
   server: "서버",
 };
 

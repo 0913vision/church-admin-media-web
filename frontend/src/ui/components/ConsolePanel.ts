@@ -2,10 +2,17 @@ import { el } from "../../util/dom.js";
 import type { ConsoleInput, DeskUse } from "../../protocol.js";
 import { levelText, meter, unmuteButton } from "./meter.js";
 import { DeskBands, heldChip, heldStrips } from "./DeskBands.js";
+import { Fader } from "./Fader.js";
+
+/** The meter's own span, so an adjustable input's fader reads on the same scale as the rows around it. */
+const FADER_FLOOR_DB = -60;
+const FADER_CEIL_DB = 10;
 
 export interface ConsolePanelOptions {
   /** `resend` when the press was a hold on an input that already sounds. */
   onEnable: (inputId: string, resend: boolean) => void;
+  /** An adjustable input's fader moved here, in dB; −90 is the desk's −∞. */
+  onLevel: (inputId: string, db: number) => void;
   /** Puts the whole desk back to where a service starts. */
   onInitialize: () => void;
   /** Sets a note of a move put back aside. */
@@ -31,6 +38,8 @@ export class ConsolePanel {
   private reachable = false;
   private state: ConsoleInput[] = [];
   private held = new Set<string>();
+  /** One per adjustable input, kept across renders so a drag outlives the desk's answers to it. */
+  private readonly faders = new Map<string, Fader>();
 
   constructor(private readonly options: ConsolePanelOptions) {
     this.bands = new DeskBands(options.onDismissNote, options.today);
@@ -81,6 +90,8 @@ export class ConsolePanel {
     this.led.className = `led ${this.reachable && heard ? "led--go" : "led--bad"}`;
     this.initialize.disabled = !this.reachable;
     this.conn.textContent = !this.reachable ? "알 수 없음" : heard ? "연결됨" : "응답 없음";
+    // Note(yoochan.kim): the desk answers a drag while it goes on; drawing the rows again then would drop the hand.
+    if ([...this.faders.values()].some((fader) => fader.isDragging)) return;
 
     this.strip.replaceChildren(
       ...this.state.map((input) => {
@@ -93,12 +104,29 @@ export class ConsolePanel {
         const held = input.strips?.some((strip) => this.held.has(strip)) === true;
         return el("div", { class: `chrow${on ? " on" : ""}` }, [
           el("span", { class: "chrow__n" }, [input.label, ...(held ? [heldChip()] : [])]),
-          meter(input),
+          input.adjustable ? this.faderOf(input, held).el : meter(input),
           levelText(input),
           el("span", {}),
           button,
         ]);
       }),
     );
+  }
+
+  /**
+   * An input a person sets the level of, as the player's own slider on the meter's
+   * scale, the left end the desk's −∞.
+   */
+  private faderOf(input: ConsoleInput, held: boolean): Fader {
+    let fader = this.faders.get(input.id);
+    if (!fader) {
+      fader = new Fader({ min: FADER_FLOOR_DB, max: FADER_CEIL_DB, onInput: (db) => this.options.onLevel(input.id, db <= FADER_FLOOR_DB ? -90 : db) });
+      this.faders.set(input.id, fader);
+    }
+    const read = input.state;
+    fader.setValue(read.kind === "read" ? read.db : FADER_FLOOR_DB);
+    fader.setDisabled(!this.reachable || read.kind !== "read" || held);
+    fader.setMuted(read.kind === "read" && !read.on);
+    return fader;
   }
 }
