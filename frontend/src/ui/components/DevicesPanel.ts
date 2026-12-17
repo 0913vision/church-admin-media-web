@@ -18,6 +18,9 @@ function dayOf(instant: string, withTime: boolean): string {
   return `${day} ${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
 }
 
+/** This dashboard's own connection, by the name the backend gives at hello (bridge/media_client.py). */
+const OWN_BRIDGE = "name:관리자 웹";
+
 /** Node writes an IPv4 client as an IPv6 address; a person knows it by its IPv4. */
 function addressOf(address: string): string {
   return address.replace(/^::ffff:/, "");
@@ -29,7 +32,8 @@ function addressOf(address: string): string {
  * Note(yoochan.kim): the column says 관리자 and a row carries only its box (the user,
  * 2026-12-11: "열 헤더가 관리자이고 체크로 그냥 풀고 빼고"). A device known only by its name
  * cannot be granted, since a name is only what a device says about itself, and it says
- * 버전 미달 there. The small line under a name is its key's first 8 hex, which tells two
+ * 버전 미달 there. This dashboard is admin by the password, not by a grant, so it says 비밀번호
+ * (버전 미달 read wrong for it, the user, 2026-12-17). The small line under a name is its key's first 8 hex, which tells two
  * devices of one name apart. 삭제 is the 곡 설정 list's, offered only for a device not
  * connected now, which is all the media server takes off.
  */
@@ -94,6 +98,7 @@ export class DevicesPanel {
 
   private adminCell(device: KnownDevice): HTMLElement {
     if (!this.canGrant) return el("span", {});
+    if (device.id === OWN_BRIDGE) return el("span", { class: "devs__none", textContent: "비밀번호" });
     if (!device.hasKey) return el("span", { class: "devs__none", textContent: "버전 미달" });
     const box = el("button", { class: `lib__t${device.admin ? " on" : ""}`, type: "button", title: "관리자" }, [
       el("span", { class: "lib__box" }, device.admin ? [icon("check", 13)] : []),
