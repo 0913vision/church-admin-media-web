@@ -955,11 +955,14 @@ button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--slot); }
 .cal__now span { position: absolute; right: 2px; top: -16px; font-size: 11px; font-weight: 700; color: var(--go); }
 .blk { position: absolute; left: 3px; right: 3px; border-radius: 6px; overflow: hidden;
        display: block; background: var(--panel); border: 1px solid var(--c-mut); cursor: pointer; padding: 0;
-       text-align: center; color: inherit; font: inherit; }
+       text-align: center; color: inherit; font: inherit; container-type: size; }
 /* Picked = painted, like the chosen cell of a bar. */
 .blk.sel { background: var(--go); border-color: var(--go); }
 .blk.sel .blk__n { color: #fff; }
-.blk__n { font-size: 13.5px; font-weight: 700; padding: 4px 6px 0; white-space: nowrap; overflow: hidden; position: relative; }
+.blk__n { font-size: 13.5px; font-weight: 700; line-height: 1.2; padding: 0 6px; white-space: nowrap; overflow: hidden; position: relative; }
+/* A block is as long as its time, so a name taller than it gets smaller letters, then none: picked, it is named on the right. */
+@container (height < 16px) { .blk__n { font-size: 11px; } }
+@container (height < 11px) { .blk__n { display: none; } }
 .blk__n i.auto { display: inline-block; width: 0; height: 0; margin-right: 5px; vertical-align: middle;
                  border-left: 5px solid currentColor; border-top: 3.5px solid transparent;
                  border-bottom: 3.5px solid transparent; }
