@@ -79,6 +79,7 @@ export const RejectReason = {
   FETCH_FAILED: 'fetchFailed',
   FETCH_BUSY: 'fetchBusy',
   CONSOLE_HELD: 'consoleHeld',
+  CONSOLE_SILENT: 'consoleSilent',
   LEVEL_MATCHING: 'levelMatching',
   DECK_PLAYING: 'deckPlaying',
   DECK_MUTED: 'deckMuted',
@@ -879,8 +880,9 @@ export const ATTRIBUTES = {
    */
   adminHold: { access: 'ro' },
   /**
-   * True while the audio device is mid-transition. Read-only, and it refuses everyone
-   * including admins: it guards the device, not permissions.
+   * True while the audio device is mid-transition: a fade in or out, a song or track
+   * being put on, or a volume move from its start until it lands. Read-only, and it
+   * refuses everyone including admins: it guards the device, not permissions.
    */
   audioLock: { access: 'ro' },
   /**
@@ -916,6 +918,9 @@ export const ATTRIBUTES = {
    * mixing desk itself reports for it. Read-only: enableConsoleInput changes the desk,
    * and the desk's next answer changes this. Each starts unknown and falls back to
    * unknown when the desk stops answering, so a dead console never wears a live face.
+   * Every input unknown means the desk is not answering — switched off or out of reach
+   * — and enableConsoleInput and initializeConsole are refused with consoleSilent
+   * then.
    */
   console: { access: 'ro' },
   /**
@@ -966,7 +971,10 @@ export const COMMANDS = {
    * It reports nothing back, so there is no attribute to read. Refused with
    * consoleHeld while the server has set part of the desk aside and this input is in
    * it: the server puts it back itself when it is done, and the input can be switched
-   * on again then.
+   * on again then. Refused with consoleSilent, before anything is sent, while the desk
+   * is not answering — every input in the console attribute reads unknown, the same
+   * test a screen shows it by. Nothing is kept for later: a desk switched on again is
+   * not changed by a press it missed.
    */
   enableConsoleInput: { permission: 'any' },
   /**
@@ -978,7 +986,9 @@ export const COMMANDS = {
    * attribute. Takes a few hundred milliseconds to finish, so a client should not
    * expect the reading to have changed by the time the call returns. Refused with
    * consoleHeld, before anything is sent, while the server has set aside any part of
-   * the desk it would write.
+   * the desk it would write, and then with consoleSilent while the desk is not
+   * answering (every input reads unknown), as enableConsoleInput is. Nothing is kept
+   * for later: a desk switched on again is not changed by a press it missed.
    */
   initializeConsole: { permission: 'any' },
   /**
@@ -1116,14 +1126,15 @@ export const COMMANDS = {
    * is accepted; how it goes is in levelMatch, and it replaces whatever the last
    * measurement came to. Only for a person holding the gate with nothing playing:
    * refused with adminUnlocked when the gate is open, flowActive when the gate is a
-   * run's, deckPlaying while the deck plays, deckMuted while output is muted (it would
-   * measure silence), levelMatching while another measurement runs or is paused,
-   * unknownTrack, and invalidValue for a target outside -60 to 0, a span or a meter
-   * that is not one. While it runs or is paused the deck is the measurement's — song,
-   * playback, volume, mute, loop and selectTrack are refused with levelMatching — and
-   * what it holds on the desk cannot be switched from here (consoleHeld). Releasing
-   * the gate, a run taking it, or a hand moving what it holds at the desk ends it. A
-   * level change applies from the next time the track is chosen.
+   * run's, deckPlaying while the deck plays, deviceBusy while it is mid-transition (a
+   * paused deck's volume move), deckMuted while output is muted (it would measure
+   * silence), levelMatching while another measurement runs or is paused, unknownTrack,
+   * and invalidValue for a target outside -60 to 0, a span or a meter that is not one.
+   * While it runs or is paused the deck is the measurement's — song, playback, volume,
+   * mute, loop and selectTrack are refused with levelMatching — and what it holds on
+   * the desk cannot be switched from here (consoleHeld). Releasing the gate, a run
+   * taking it, or a hand moving what it holds at the desk ends it. A level change
+   * applies from the next time the track is chosen.
    */
   matchTrackLevel: { permission: 'admin' },
   /**
@@ -1198,10 +1209,14 @@ export const COMMANDS = {
    * the volume attribute follows it as it goes, and the level it ends at is kept like
    * any volume write. A paused deck is started at 0 and rises to the level (playback
    * told as it starts), so '47 over 1s' is one press whether the music is on or not; a
-   * move to 0 only sets a paused deck's level. A volume write meanwhile takes over and
-   * ends the move, as does a song change or anything taking the deck. Refused with
-   * flowActive or levelMatching while a run or a measurement has the deck, deviceBusy
-   * during a fade, and invalidValue for a move outside VolumeMove's ranges.
+   * move to 0 only sets a paused deck's level. The device is busy for the whole move,
+   * as for a fade: audioLock is true from its start until it lands, and meanwhile
+   * every write to the deck (playback, volume, mute, song), another move, selectTrack
+   * and matchTrackLevel are refused with deviceBusy; a move to the level already
+   * playing still holds it for its length. A run taking the deck stops it where it is,
+   * the level reached kept. Refused with flowActive or levelMatching while a run or a
+   * measurement has the deck, deviceBusy during a fade or another move, and
+   * invalidValue for a move outside VolumeMove's ranges.
    */
   moveVolume: { permission: 'admin' },
 } as const;
@@ -1340,8 +1355,9 @@ export interface State {
    */
   adminHold: Deadline;
   /**
-   * True while the audio device is mid-transition. Read-only, and it refuses everyone
-   * including admins: it guards the device, not permissions.
+   * True while the audio device is mid-transition: a fade in or out, a song or track
+   * being put on, or a volume move from its start until it lands. Read-only, and it
+   * refuses everyone including admins: it guards the device, not permissions.
    */
   audioLock: boolean;
   /**
@@ -1377,6 +1393,9 @@ export interface State {
    * mixing desk itself reports for it. Read-only: enableConsoleInput changes the desk,
    * and the desk's next answer changes this. Each starts unknown and falls back to
    * unknown when the desk stops answering, so a dead console never wears a live face.
+   * Every input unknown means the desk is not answering — switched off or out of reach
+   * — and enableConsoleInput and initializeConsole are refused with consoleSilent
+   * then.
    */
   console: ConsoleInput[];
   /**

@@ -101,6 +101,7 @@ const REJECT_LABEL: Record<string, string> = {
   notMeasuring: "측정 중이 아닙니다",
   outOfReach: "볼륨 범위를 벗어납니다",
   consoleHeld: "다른 작업이 X32를 쓰고 있습니다",
+  consoleSilent: "X32가 응답하지 않습니다",
   deckPlaying: "재생 중에는 곡을 바꿀 수 없습니다",
   deviceConnected: "접속 중인 기기는 삭제할 수 없습니다",
 };
