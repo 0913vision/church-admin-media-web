@@ -5,6 +5,8 @@ import { lastSound } from "../../util/flow.js";
 /** Sunday first: this is a church, and the week starts at 주일. */
 const DAYS = ["주일", "월", "화", "수", "목", "금", "토"];
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0]; // python weekday() (mon=0) → column
+/** Where the ruler starts, in minutes, unless a lock opens earlier. */
+const DAY_FROM = 6 * 60;
 
 function minutesOf(clock: string): number {
   // Minutes since midnight, from HH:MM or HH:MM:SS. Seconds count as a fraction
@@ -78,12 +80,17 @@ export class WeekView {
   }
 
   /**
-   * A fixed 06:00–24:00 ruler. It used to hug the registered flows, but an
+   * A 06:00–24:00 ruler. It used to hug the registered flows, but an
    * axis that moves whenever the schedule changes reads as arbitrary — a
    * calendar should look the same every time it is opened.
+   *
+   * Note(yoochan.kim): a lock opening before 06:00 (새벽 기도) starts the ruler at its hour instead; drawn above the
+   * ruler it covered the day names and broke the page (the user, 2026-12-17). The draft counts too, as it is typed.
    */
   private range(): { from: number; to: number } {
-    return { from: 6 * 60, to: 24 * 60 };
+    const opens = [...this.flows.map((flow) => minutesOf(flow.lock.at)), this.draft?.opens ?? DAY_FROM]
+      .filter((minutes) => Number.isFinite(minutes));
+    return { from: Math.floor(Math.min(DAY_FROM, ...opens) / 60) * 60, to: 24 * 60 };
   }
 
 
