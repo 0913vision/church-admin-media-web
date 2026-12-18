@@ -125,6 +125,14 @@ repo speaks that model end to end rather than translating it.
   until 닫기 (`dismissDeskNote`), across restarts too. In a sentence the room's words:
   aux 5/6, 메인 LR, 뮤트. `deskUse` is not one of the attributes the dashboard waits
   for, so a server without it shows no bands rather than nothing
+- **A box being typed into is never taken out of the page.** Patches arrive several times a
+  second, and an input removed and put back, even into the same place (`replaceChildren`
+  with it among the new children), loses the keyboard after one key: a component makes its
+  fields once and changes what is around them in place, and a layout is redone only when its
+  shape changes. A time is typed in 24 hours (`components/TimeField.ts`), never in the
+  browser's time box, which takes the computer's clock format and on a 12-hour one leaves
+  the hour after one key. A key a page listens for everywhere (the clock's Space) leaves a
+  key typed into a box alone
 - Every dialog's dismiss key says **닫기** (Toss's rule: 취소 reads as undoing the work)
 - **Church time, never the browser's clock.** `util/churchClock.ts` keeps the
   skew from `ping.at` and everything on screen is drawn against that — the

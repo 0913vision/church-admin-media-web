@@ -155,7 +155,7 @@ export class FlowEditor {
       this.field("이름", this.text(this.name, (value) => { this.name = value; })),
       this.field("요일", this.weekdayRow()),
       this.field("시작", this.autoRow()),
-      this.field("잠금 시작", this.time(this.lockAt, (value) => { this.lockAt = value; this.emit(); })),
+      this.field("잠금 시작", this.time(this.lockAt, (value) => { this.lockAt = value; this.emit(); this.refresh(); })),
       el("div", { class: "editor__row editor__row--block" }, [this.trackList()]),
       ...(this.cues.length > 0
         ? [this.field("음악 마치는 시각", this.time(this.endsAt, (value) => { this.endsAt = value; this.emit(); this.refresh(); }))]
@@ -234,9 +234,7 @@ export class FlowEditor {
    * be set to a minute cannot express when the music should actually stop.
    */
   private time(value: string, onInput: (value: string) => void): HTMLElement {
-    const field = timeField(asClock(asSeconds(value)));
-    field.input.addEventListener("input", () => { if (field.input.value) onInput(asClock(asSeconds(field.input.value))); });
-    return field.el;
+    return timeField(asClock(asSeconds(value)), onInput);
   }
 
   private weekdayRow(): HTMLElement {
@@ -528,13 +526,12 @@ export class FlowEditor {
 
   /** When zero is, and under it what that means against the music. */
   private zeroRow(): HTMLElement {
-    const field = timeField(this.zeroAt ? asClock(asSeconds(this.zeroAt)) : "");
-    field.input.addEventListener("input", () => {
-      this.zeroAt = field.input.value ? asClock(asSeconds(field.input.value)) : "";
+    const field = timeField(this.zeroAt ? asClock(asSeconds(this.zeroAt)) : "", (time) => {
+      this.zeroAt = time;
       this.emit();
       this.refresh();
-    });
-    this.zeroField.replaceChildren(field.el, this.zeroNote, this.clashBar);
+    }, true);
+    this.zeroField.replaceChildren(field, this.zeroNote, this.clashBar);
     return el("label", { class: "editor__row editor__row--child" }, [
       el("span", { class: "editor__label", textContent: "목표 시각" }),
       this.zeroField,

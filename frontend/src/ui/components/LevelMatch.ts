@@ -97,6 +97,13 @@ export class LevelMatchWindow {
   private mainMute = false;
   private picking = false;
   private readonly target = el("input", { class: "tn__in num", type: "text", inputMode: "decimal", placeholder: `${MINUS}60 ~ 0`, autocomplete: "off" }) as HTMLInputElement;
+  // Note(yoochan.kim): the form's three rows are made once and filled in place; built anew, the target box was taken out from under the keys after one.
+  private readonly pickRow = el("div", { class: "tn__field tn__pick" });
+  private readonly meterRow = el("div", { class: "tn__field" });
+  private readonly unit = el("div", { class: "tn__unit" }, [this.target, el("span", { textContent: "dB" })]);
+  private readonly targetRow = el("div", { class: "tn__pair" }, [
+    el("div", { class: "tn__field" }, [el("span", { class: "tn__lab", textContent: "목표 레벨" }), this.unit]),
+  ]);
 
   constructor(private readonly options: LevelMatchOptions) {
     this.target.addEventListener("input", () => {
@@ -179,13 +186,11 @@ export class LevelMatchWindow {
     ]);
 
     const bad = this.targetProblem();
-    const unit = el("div", { class: `tn__unit${bad ? " is-bad" : ""}` }, [this.target, el("span", { textContent: "dB" })]);
+    this.unit.classList.toggle("is-bad", bad !== "");
 
-    this.el.replaceChildren(
-      el("div", { class: "tn__field tn__pick" }, [el("span", { class: "tn__lab", textContent: "곡" }), select, ...(this.picking ? [this.list()] : [])]),
-      el("div", { class: "tn__field" }, [el("span", { class: "tn__lab", textContent: "측정 위치" }), cards]),
-      el("div", { class: "tn__pair" }, [el("div", { class: "tn__field" }, [el("span", { class: "tn__lab", textContent: "목표 레벨" }), unit])]),
-    );
+    this.pickRow.replaceChildren(el("span", { class: "tn__lab", textContent: "곡" }), select, ...(this.picking ? [this.list()] : []));
+    this.meterRow.replaceChildren(el("span", { class: "tn__lab", textContent: "측정 위치" }), cards);
+    if (!this.el.contains(this.targetRow)) this.el.replaceChildren(this.pickRow, this.meterRow, this.targetRow);
 
     const why = this.refused || bad;
     const close = el("button", { class: "btn", type: "button", textContent: "닫기" });

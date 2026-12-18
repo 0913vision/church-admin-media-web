@@ -84,6 +84,12 @@ export class TrackAdd {
   private readonly urlRow: HTMLElement;
   private readonly title = el("input", { class: "editor__input" }) as HTMLInputElement;
   private readonly titleField = el("div", { class: "field" });
+  /** What is wrong with each field, under it; written into, never put in again, so the box above keeps the keyboard. */
+  private readonly messages: Record<Field, HTMLElement> = {
+    file: el("p", { class: "field__msg" }),
+    url: el("p", { class: "field__msg" }),
+    title: el("p", { class: "field__msg" }),
+  };
 
   constructor(private readonly options: TrackAddOptions) {
     this.picker.hidden = true;
@@ -107,6 +113,9 @@ export class TrackAdd {
     });
     this.addKey.addEventListener("click", () => this.add());
 
+    this.fileField.append(el("div", { class: "filebar" }, [this.fileKey, this.fileName]), this.messages.file);
+    this.urlField.append(this.url, this.messages.url);
+    this.titleField.append(this.title, this.messages.title);
     this.fileRow = this.row("파일", this.fileField);
     this.urlRow = this.row("주소", this.urlField);
     this.el.append(
@@ -261,16 +270,11 @@ export class TrackAdd {
         ? [el("small", { textContent: `올리는 중 ${sending}%` })]
         : this.file ? [el("small", { textContent: sizeOf(this.file.size) })] : []),
     );
-    this.fileField.replaceChildren(el("div", { class: "filebar" }, [this.fileKey, this.fileName]), ...this.message("file"));
-    this.fileField.classList.toggle("is-bad", this.problemAt("file"));
-
+    this.say("file", this.fileField);
     this.url.disabled = busy;
-    this.urlField.replaceChildren(this.url, ...this.message("url"));
-    this.urlField.classList.toggle("is-bad", this.problemAt("url"));
-
+    this.say("url", this.urlField);
     this.title.disabled = busy;
-    this.titleField.replaceChildren(this.title, ...this.message("title"));
-    this.titleField.classList.toggle("is-bad", this.problemAt("title"));
+    this.say("title", this.titleField);
     this.addKey.disabled = !this.ready();
   }
 
@@ -278,10 +282,11 @@ export class TrackAdd {
     return this.problem.kind === "field" && this.problem.field === field;
   }
 
-  private message(field: Field): HTMLElement[] {
-    return this.problem.kind === "field" && this.problem.field === field
-      ? [el("p", { class: "field__msg", textContent: this.problem.text })]
-      : [];
+  private say(field: Field, box: HTMLElement): void {
+    const text = this.problem.kind === "field" && this.problem.field === field ? this.problem.text : "";
+    this.messages[field].textContent = text;
+    this.messages[field].hidden = text === "";
+    box.classList.toggle("is-bad", text !== "");
   }
 
   private row(label: string, field: HTMLElement): HTMLElement {
