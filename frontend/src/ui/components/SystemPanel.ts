@@ -83,6 +83,11 @@ const X32_BY: Record<string, string> = {
   countdown: "카운트다운",
   levelMatch: "볼륨 측정",
   restart: "되돌림",
+  // Note(yoochan.kim): a client's change is named by the command or attribute it came through, whichever it is; one this list lacks shows its own name.
+  initializeConsole: "x32 초기화",
+  enableConsoleInput: "켜기",
+  setConsoleInputLevel: "볼륨 조절",
+  // Note(yoochan.kim): the names the record used before every command was recorded the same way, kept while those days are.
   initialize: "x32 초기화",
   enable: "켜기",
   server: "서버",
@@ -346,7 +351,8 @@ export class SystemPanel {
     return [
       el("em", { textContent: what }),
       change,
-      ...(notes.length > 0 ? [el("i", { textContent: notes.join(" · ") })] : []),
+      // Note(yoochan.kim): each note its own, set apart by space; no middle dot anywhere a reader sees (the user, 2026-12-18).
+      ...notes.map((note) => el("i", { textContent: note })),
     ];
   }
 
