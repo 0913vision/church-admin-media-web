@@ -1185,13 +1185,9 @@ body.has-modal { overflow: hidden; }
 .editor__pick-n small.is-bad { color: var(--bad-ink); font-weight: 500; }
 .editor__pick:not(.on) small { color: var(--c-fnt); }
 .editor__row > .editor__input, .field > .editor__input, .filebar { border-radius: 8px; overflow: hidden; }
-.modal .editor__input::-webkit-calendar-picker-indicator { opacity: 0.35; }
-/* The browser draws the clock black whatever the theme. */
-:root[data-theme="dark"] .modal .editor__input::-webkit-calendar-picker-indicator { filter: invert(1); opacity: 0.5; }
 /* Note(yoochan.kim): the typed field kept, the browser's own dropdown replaced by ours (the user, 2026-11-08: "너무 못생겼어"). */
 .timefield { position: relative; }
 .timefield > .editor__input { border-radius: 8px; padding-right: 36px; }
-.timefield > .editor__input::-webkit-calendar-picker-indicator { display: none; }
 .timefield__key { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px;
                   display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: none;
                   color: var(--c-fnt); cursor: pointer; }

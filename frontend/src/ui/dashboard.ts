@@ -798,9 +798,14 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
   const presetSlot = el("div", {}, [mover.presetRow]);
   const moveBox = el("div", { class: "movebox" });
   const narrow = window.matchMedia("(max-width: 767px)");
+  let volrowShape = "";
   const renderVolrow = (): void => {
     const move = canMove && deckMode === "move";
     modeKeys.forEach((key, mode) => key.classList.toggle("on", mode === deckMode));
+    // Note(yoochan.kim): laid out again only when its shape changes. Every patch calls this, and moving 목표 or 시간 lost the box being typed into after one key.
+    const shape = `${move}:${narrow.matches}`;
+    if (shape === volrowShape) return;
+    volrowShape = shape;
     volrow.classList.toggle("volrow--move", move);
     presetSlot.classList.toggle("is-hidden", !move || !narrow.matches);
     if (!move) {

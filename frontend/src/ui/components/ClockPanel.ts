@@ -157,6 +157,8 @@ export class ClockPanel {
 
   private onKey(event: KeyboardEvent): void {
     if (!this.armed || event.code !== "Space") return;
+    // Note(yoochan.kim): a space typed into a box is a space; left armed, a name typed on another tab set the clock instead.
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
     event.preventDefault();
     this.markNow();
   }
