@@ -90,7 +90,6 @@ const X32_BY: Record<string, string> = {
   // Note(yoochan.kim): the names the record used before every command was recorded the same way, kept while those days are.
   initialize: "x32 초기화",
   enable: "켜기",
-  level: "볼륨 조절",
   server: "서버",
 };
 
