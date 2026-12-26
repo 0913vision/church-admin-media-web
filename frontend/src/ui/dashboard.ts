@@ -234,7 +234,7 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
   const initializeConsole = (): void => {
     askFirst.open({
       title: "본당 음향을 예배와 동일하게 변경하시겠습니까?",
-      message: "외부입력은 꺼지고 나머지 입력은 켜집니다. 메인과 매트릭스는 예배 레벨로 바뀝니다.",
+      message: "외부입력은 꺼집니다.",
       action: "변경",
       tone: "go",
       onAction: () => {
