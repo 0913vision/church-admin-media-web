@@ -553,6 +553,9 @@ button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--slot); }
 .dset__v .editor__input { width: 64px; height: 32px; text-align: right; font-variant-numeric: tabular-nums; }
 .dset__v .editor__input.is-bad { border-color: var(--bad); }
 .dset__h { margin-top: 20px; padding-bottom: 8px; font-size: 13.5px; color: var(--c-fnt); border-bottom: 1px solid var(--line); }
+/* Over a box, whose own edge is the line. */
+.dset__h--box { padding-bottom: 0; border-bottom: 0; }
+.dset .editor__group { margin-top: 10px; }
 .dset__p { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 12px; min-height: 48px;
            border-bottom: 1px solid var(--line); }
 .dset__p .num { color: var(--c-fnt); font-size: 13.5px; text-align: right; }

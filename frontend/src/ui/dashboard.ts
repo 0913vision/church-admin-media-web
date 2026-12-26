@@ -528,7 +528,7 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
   };
 
   /**
-   * 재생기 설정: how long the deck fades, and the volume presets 이동 offers.
+   * 재생기 설정: how long the deck fades, the volume presets 이동 offers, and the X32 buses a countdown goes to.
    *
    * Note(yoochan.kim): drawn as 곡 설정 is, hairline rows written together by 저장, since
    * these too are read against each other. Times are seconds here and milliseconds on
@@ -574,17 +574,52 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     });
     drawPresets();
 
+    const close = el("button", { class: "btn", type: "button", textContent: "닫기" });
+    close.addEventListener("click", () => confirm.close());
+    const save = el("button", { class: "btn btn--go", type: "button", textContent: "저장" }) as HTMLButtonElement;
+
+    // Note(yoochan.kim): a server that does not tell its buses shows no list of them.
+    const offered = device.countdownBuses ?? [];
+    const busesOn = new Set(offered.filter((bus) => bus.on).map((bus) => bus.bus));
+    const busRows = offered.map((bus) => {
+      const tick = el("span", { class: "lib__box" });
+      const row = el("button", { class: "editor__pick", type: "button" }, [
+        tick,
+        el("span", { class: "editor__pick-n" }, [
+          el("span", { class: "editor__pick-k", textContent: bus.label }),
+          el("small", { textContent: `Bus ${bus.bus}` }),
+        ]),
+      ]);
+      const draw = (): void => {
+        const on = busesOn.has(bus.bus);
+        row.classList.toggle("on", on);
+        row.setAttribute("aria-pressed", String(on));
+        tick.replaceChildren(...(on ? [icon("check", 13)] : []));
+      };
+      row.addEventListener("click", () => {
+        if (!busesOn.delete(bus.bus)) busesOn.add(bus.bus);
+        draw();
+        // Note(yoochan.kim): one bus at least, as the server asks.
+        save.disabled = busesOn.size === 0;
+      });
+      draw();
+      return row;
+    });
+
     const body = el("div", { class: "dset" }, [
       el("div", { class: "dset__r" }, [el("span", { class: "dset__l", textContent: "페이드 인" }), unit(fadeIn, "초")]),
       el("div", { class: "dset__r" }, [el("span", { class: "dset__l", textContent: "페이드 아웃" }), unit(fadeOut, "초")]),
       el("div", { class: "dset__h", textContent: "볼륨 프리셋" }),
       list,
       add,
+      ...(busRows.length > 0
+        ? [
+          el("div", { class: "dset__h dset__h--box", textContent: "카운트다운을 보낼 버스" }),
+          el("div", { class: "editor__group" }, busRows),
+        ]
+        : []),
     ]);
 
-    const close = el("button", { class: "btn", type: "button", textContent: "닫기" });
-    close.addEventListener("click", () => confirm.close());
-    const save = el("button", { class: "btn btn--go", type: "button", textContent: "저장" });
     save.addEventListener("click", () => {
       // Note(yoochan.kim): a value out of range is marked where it is, and nothing is sent.
       const read = (input: HTMLInputElement, ok: (value: number) => boolean): number | null => {
@@ -609,6 +644,9 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
       if (outWire !== device.fadeOutMs) write("fadeOutMs", outWire);
       const nextPresets = moves.map((move) => ({ to: move.to!, overMs: Math.round(move.over! * 1000) }));
       if (JSON.stringify(nextPresets) !== JSON.stringify(device.volumePresets ?? [])) write("volumePresets", nextPresets);
+      if (offered.some((bus) => bus.on !== busesOn.has(bus.bus))) {
+        guard(deviceApi.invoke({ command: "setCountdownBuses", args: { buses: [...busesOn] } }));
+      }
     });
     confirm.open("재생기 설정", body, () => {}, [close, save], "fit");
   };
