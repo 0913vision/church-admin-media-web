@@ -117,10 +117,13 @@ repo speaks that model end to end rather than translating it.
   by its name. 삭제 at a row's end (`forgetDevice`, asked first, grey until pointed at as in
   곡 설정) only for a device not connected now, the one kind the media server takes off
 - **채팅** (`components/ChatPanel.ts`, `components/RecentChats.ts`, from the `roomChat`
-  attribute; the user, 2026-12-27): people write from the app, the broadcast room confirms,
+  attribute; the user, 2026-12-27): people write from the app, the broadcast room reads,
   answers or writes first (a device with no messages yet is listed when it `showsChat`).
-  The tab's yellow number counts what nobody has confirmed. On the dashboard × takes a chat
-  off (`dismissChat`) and confirms nothing. A reply is kept per device until it is back in
+  The tab's yellow number counts what nobody has read. An open conversation is told as read
+  by itself (`confirmChat`), while the page is in use and the conversation at its end; the
+  dashboard's line is a preview and reads nothing. Under a run
+  of messages from one side in one minute the time is said once, and 읽음 once, under the
+  last one the phone has read. On the dashboard × takes a chat off (`dismissChat`). A reply is kept per device until it is back in
   its conversation, so one refused is still in its box, and it goes again under the same id.
   Hidden unless `ready.commands` has `sendChatTo`
 - **담당자** (`components/ContactsPanel.ts`, `components/ContactEditor.ts`, from `contact`

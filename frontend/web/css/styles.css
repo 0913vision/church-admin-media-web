@@ -593,7 +593,7 @@ button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--slot); }
 .devs__x .textbtn:hover { color: var(--bad); }
 
 /* ================= chat ================= */
-/* Messages nobody has confirmed yet, counted. */
+/* Messages nobody has read yet, counted. */
 .unread { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
           background: var(--dh-warn); color: var(--dh-warn-ink); font-size: 13.5px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 .nav__tab .unread { margin-left: auto; }
@@ -606,12 +606,11 @@ button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--slot); }
 .rc__h b { font-size: 16.5px; font-weight: 600; }
 .rc__h .goto { margin-left: auto; }
 .rc__b { flex: 1; display: flex; flex-direction: column; }
-.rc__r { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(40px, max-content) 64px 28px; align-items: center; gap: 12px; min-height: 55px; border-top: 1px solid var(--line); }
+.rc__r { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(40px, max-content) 32px 28px; align-items: center; gap: 12px; min-height: 55px; border-top: 1px solid var(--line); }
 .rc__r b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rc__r p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.rc__r time, .rc__r small { font-size: 13.5px; color: var(--c-mut); font-variant-numeric: tabular-nums; }
-.rc__r .btn { width: 64px; padding: 0; }
-.rc__r small { text-align: center; }
+.rc__r time { font-size: 13.5px; color: var(--c-mut); font-variant-numeric: tabular-nums; }
+.rc__r .unread { justify-self: center; }
 .rc__r.is-read p, .rc__r.is-read b { color: var(--c-mut); font-weight: 400; }
 .rc__x { display: grid; place-items: center; width: 28px; height: 28px; margin: 0 -8px 0 0; padding: 0; border: 0; border-radius: 6px;
          background: none; color: var(--c-mut); cursor: pointer; }
@@ -640,6 +639,7 @@ button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--slot); }
 .mg { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; max-width: min(75%, 560px); }
 .mg p { margin: 0; padding: 9px 14px; border-radius: 12px 12px 12px 4px; background: var(--raised); line-height: 1.5;
         white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+.mg.goes-on { margin-bottom: -8px; }
 .mg.me { align-self: flex-end; align-items: flex-end; }
 .mg.me p { background: var(--c-ink); color: var(--panel); border-radius: 12px 12px 4px 12px; }
 .mg small { font-size: 13.5px; color: var(--c-mut); font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 10px; }
@@ -1753,7 +1753,7 @@ body.has-modal { overflow: hidden; }
   .rc__r p { grid-area: p; white-space: normal; }
   .rc__r time { grid-area: t; text-align: center; white-space: nowrap; }
   .rc__x { grid-area: x; }
-  .rc__r .btn, .rc__r small { grid-area: k; }
+  .rc__r .unread { grid-area: k; }
   /* Note(yoochan.kim): the people, then the conversation in their place with a way back, never both. */
   .ch { grid-template-columns: minmax(0, 1fr); margin: -16px; }
   .ch__l { border: 0; }
@@ -1771,8 +1771,6 @@ body.has-modal { overflow: hidden; }
   .ct__h small { order: 3; flex: 1; }
   .ct__h .btn--auto { order: 4; }
   .hr .textbtn { padding: 14px 10px; margin: -10px -10px -10px -6px; }
-  .mg .btn--small { position: relative; }
-  .mg .btn--small::after { content: ""; position: absolute; inset: -9px; }
   /* Note(yoochan.kim): under 16px an iPhone zooms the page in when the box is pressed. */
   .ch__i textarea { font-size: 16px; }
   .hr { grid-template-columns: 1fr 10px 1fr 28px; }

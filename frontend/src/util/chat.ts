@@ -2,19 +2,24 @@ import type { ChatMessage, ChatThread } from "../protocol.js";
 
 const WEEKDAYS = ["주일", "월", "화", "수", "목", "금", "토"];
 
-/** What a device has written that nobody has confirmed yet. */
-export function unconfirmed(thread: ChatThread): number {
+/** What a device has written that nobody here has read yet. */
+export function unread(thread: ChatThread): number {
   return thread.messages.filter((message) => message.from === "device" && !message.confirmed).length;
 }
 
-/** The device's last unconfirmed message, "" with none: confirming it confirms every one before it. */
-export function toConfirm(thread: ChatThread): string {
+/** The device's last unread message, "" with none: telling it as read tells every one before it. */
+export function lastUnread(thread: ChatThread): string {
   const waiting = thread.messages.filter((message) => message.from === "device" && !message.confirmed);
   return waiting[waiting.length - 1]?.id ?? "";
 }
 
 export function lastOf(thread: ChatThread): ChatMessage {
   return thread.messages[thread.messages.length - 1]!;
+}
+
+/** Whether the next message goes on from this one, the same side in the same minute, so the time is said once under the last. */
+export function goesOn(message: ChatMessage, next: ChatMessage | undefined): boolean {
+  return next !== undefined && next.from === message.from && next.at.slice(0, 16) === message.at.slice(0, 16);
 }
 
 /** A message on one line, saying so when the broadcast room wrote it. */

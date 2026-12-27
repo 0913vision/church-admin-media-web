@@ -1,10 +1,11 @@
 import { el } from "../../util/dom.js";
 import { icon } from "../icons.js";
-import { dayLabelOf, lastOf, lineOf, newId, toConfirm, unconfirmed, whenOf } from "../../util/chat.js";
+import { dayLabelOf, goesOn, lastOf, lastUnread, lineOf, newId, unread, whenOf } from "../../util/chat.js";
 import type { ChatMessage, ChatThread, KnownDevice, RoomChat } from "../../protocol.js";
 
 export interface ChatPanelOptions {
-  onConfirm: (device: string, upTo: string) => void;
+  /** The conversation has been read on this screen, up to this message. */
+  onRead: (device: string, upTo: string) => void;
   onSend: (device: string, id: string, text: string) => void;
 }
 
@@ -38,6 +39,8 @@ export class ChatPanel {
   private readonly drafts = new Map<string, string>();
   /** What was sent and has not come back in its conversation yet. */
   private readonly sent = new Map<string, { id: string; text: string }>();
+  /** The last message told as read, so it is told once and not with every patch until the answer. */
+  private told = "";
 
   constructor(private readonly options: ChatPanelOptions) {
     const back = el("button", { class: "ch__back", type: "button", title: "목록" }, [icon("back", 20)]);
@@ -53,6 +56,8 @@ export class ChatPanel {
       this.send();
     });
     this.sendKey.addEventListener("click", () => this.send());
+    this.messages.addEventListener("scroll", () => this.read());
+    window.addEventListener("focus", () => this.read());
 
     this.thread = el("div", { class: "ch__t" }, [
       el("div", { class: "ch__h" }, [back, this.name, this.standing]),
@@ -88,6 +93,21 @@ export class ChatPanel {
   shown(): void {
     this.toEnd();
     this.fitReply();
+    this.read();
+  }
+
+  /**
+   * Tells the open conversation as read, with nothing to press (the user, 2026-12-27).
+   *
+   * Note(yoochan.kim): only while somebody is at it: the page in use, the conversation on screen and at its end. A
+   * page left open behind another program would otherwise tell people their words were read by nobody.
+   */
+  private read(): void {
+    const thread = this.threads().find((each) => each.device === this.selected);
+    const upTo = thread ? lastUnread(thread) : "";
+    if (!upTo || upTo === this.told || !document.hasFocus() || this.messages.offsetParent === null || !this.atEnd()) return;
+    this.told = upTo;
+    this.options.onRead(this.selected, upTo);
   }
 
   private threads(): ChatThread[] {
@@ -102,11 +122,13 @@ export class ChatPanel {
 
   private select(device: string): void {
     this.selected = device;
+    this.told = "";
     this.reply.value = this.drafts.get(device) ?? "";
     this.el.classList.add("is-open");
     this.render();
     this.toEnd();
     this.fitReply();
+    this.read();
   }
 
   private send(): void {
@@ -144,7 +166,7 @@ export class ChatPanel {
 
     this.list.replaceChildren(
       ...threads.map((thread) => this.person(thread.device, thread.name, lineOf(lastOf(thread)),
-        whenOf(lastOf(thread).at, this.today), unconfirmed(thread))),
+        whenOf(lastOf(thread).at, this.today), unread(thread))),
       ...quiet.map((device) => this.person(device.id, device.name, "주고받은 채팅 없음", "", 0)),
     );
     const empty = known.length === 0;
@@ -174,33 +196,37 @@ export class ChatPanel {
     this.sendKey.disabled = !takes;
     this.reply.placeholder = takes ? "답장" : "이 기기에는 답장할 수 없습니다";
 
-    const { scrollTop, scrollHeight, clientHeight } = this.messages;
-    const following = scrollHeight - scrollTop - clientHeight < AT_END_PX;
+    const { scrollTop } = this.messages;
+    const following = this.atEnd();
     this.messages.replaceChildren(...this.conversation(thread));
     this.messages.scrollTop = following ? this.messages.scrollHeight : scrollTop;
+    this.read();
   }
 
   private conversation(thread: ChatThread | undefined): HTMLElement[] {
     if (!thread) return [];
-    const upTo = toConfirm(thread);
     let day = "";
-    return thread.messages.flatMap((message) => {
+    const read = thread.messages.filter((message) => message.from === "room" && message.confirmed).pop();
+    return thread.messages.flatMap((message, index) => {
       const turned = message.at.slice(0, 10) !== day;
       day = message.at.slice(0, 10);
-      const bubble = this.bubble(thread.device, message, upTo);
+      const time = message.at.slice(11, 16);
+      const under = message === read ? `${time} 읽음` : goesOn(message, thread.messages[index + 1]) ? "" : time;
+      const bubble = this.bubble(message, under);
       return turned ? [el("span", { class: "ch__d", textContent: dayLabelOf(message.at, this.today) }), bubble] : [bubble];
     });
   }
 
-  private bubble(device: string, message: ChatMessage, upTo: string): HTMLElement {
-    const time = message.at.slice(11, 16);
-    const under = el("small", { textContent: message.from === "device" && message.confirmed ? `${time} 확인함` : time });
-    if (message.id === upTo) {
-      const confirm = el("button", { class: "btn btn--small", type: "button", textContent: "확인" });
-      confirm.addEventListener("click", () => this.options.onConfirm(device, message.id));
-      under.append(confirm);
-    }
-    return el("div", { class: `mg${message.from === "room" ? " me" : ""}` }, [el("p", { textContent: message.text }), under]);
+  private bubble(message: ChatMessage, under: string): HTMLElement {
+    return el("div", { class: `mg${message.from === "room" ? " me" : ""}${under ? "" : " goes-on"}` }, [
+      el("p", { textContent: message.text }),
+      ...(under ? [el("small", { textContent: under })] : []),
+    ]);
+  }
+
+  private atEnd(): boolean {
+    const { scrollTop, scrollHeight, clientHeight } = this.messages;
+    return scrollHeight - scrollTop - clientHeight < AT_END_PX;
   }
 
   private toEnd(): void {

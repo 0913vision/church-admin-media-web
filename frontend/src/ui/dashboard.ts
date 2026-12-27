@@ -35,7 +35,7 @@ import { ChatPanel } from "./components/ChatPanel.js";
 import { RecentChats } from "./components/RecentChats.js";
 import { ContactsPanel, DutyCard } from "./components/ContactsPanel.js";
 import { ContactEditor } from "./components/ContactEditor.js";
-import { newId, unconfirmed } from "../util/chat.js";
+import { newId, unread } from "../util/chat.js";
 import { LEAD } from "../util/contacts.js";
 
 type ViewKey = "overview" | "chat" | "player" | "schedule" | "console" | "contacts" | "devices" | "clock" | "system" | "logs";
@@ -736,10 +736,8 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     onEdit: openContact,
     onAdd: () => openContact(newId()),
   });
-  const confirmChat = (device: string, upTo: string): void =>
-    guard(deviceApi.invoke({ command: "confirmChat", args: { device, upTo } }));
   const chatPanel = new ChatPanel({
-    onConfirm: confirmChat,
+    onRead: (device, upTo) => guard(deviceApi.invoke({ command: "confirmChat", args: { device, upTo } })),
     onSend: (device, id, text) => guard(deviceApi.invoke({ command: "sendChatTo", args: { device, id, text } })),
   });
   const navUnread = el("span", { class: "unread is-hidden" });
@@ -822,7 +820,6 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
   };
   const dutyCard = new DutyCard(goto("contacts"));
   const recentChats = new RecentChats({
-    onConfirm: confirmChat,
     onDismiss: (device, upTo) => guard(deviceApi.invoke({ command: "dismissChat", args: { device, upTo } })),
     onOpen: (device) => {
       chatPanel.open(device);
@@ -1220,7 +1217,7 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     if (roomChat && roomChat !== shownChat) {
       shownChat = roomChat;
       const threads = roomChat.kind === "threads" ? roomChat.threads : [];
-      const waiting = threads.reduce((sum, thread) => sum + unconfirmed(thread), 0);
+      const waiting = threads.reduce((sum, thread) => sum + unread(thread), 0);
       navUnread.textContent = String(waiting);
       navUnread.classList.toggle("is-hidden", waiting === 0);
       // Note(yoochan.kim): before the first heartbeat this computer's own day will do, or today's chats read as a date.
