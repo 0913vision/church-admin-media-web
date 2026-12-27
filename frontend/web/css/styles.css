@@ -335,11 +335,18 @@ button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--slot); }
 .clock { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; display: flex; flex-direction: column; }
 .clock__t { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; color: var(--c-fnt); }
 .clock__b { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.clock__v { font-size: 70px; font-weight: 700; letter-spacing: -0.04em; line-height: 0.92;
+.clock__v { font-size: 56px; font-weight: 700; letter-spacing: -0.04em; line-height: 0.92;
             font-variant-numeric: tabular-nums; white-space: nowrap; }
-.clock__v s { text-decoration: none; font-size: 36px; color: var(--c-mut); }
+.clock__v s { text-decoration: none; font-size: 29px; color: var(--c-mut); }
 .clock__d { font-size: 13.5px; color: var(--c-mut); text-align: center; }
 .clock__d.is-off { color: var(--hold); }
+/* The person on duty over the clock, the two as tall as the deck beside them. */
+.ckcol { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ckcol .clock { flex: 1; }
+.dc { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 24px; }
+.dc__v { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; margin-top: 6px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.dc__v b { font-size: 20px; font-weight: 700; }
+.dc__v em { font-style: normal; color: var(--c-mut); margin-left: auto; }
 
 /* The deck is one element that moves between the pages showing it, so each page
    gives it a slot rather than styling it differently. */
@@ -585,6 +592,100 @@ button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--slot); }
 .devs__x .textbtn { font-size: 13.5px; padding: 4px 2px; margin-right: -2px; color: var(--c-fnt); }
 .devs__x .textbtn:hover { color: var(--bad); }
 
+/* ================= chat ================= */
+/* Messages nobody has confirmed yet, counted. */
+.unread { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+          background: var(--dh-warn); color: var(--dh-warn-ink); font-size: 13.5px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.nav__tab .unread { margin-left: auto; }
+/* The dashboard's chats beside the X32 console, their rules on the same lines. */
+.pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+@media (min-width: 1280px) { .pair { grid-template-columns: 1fr 1fr; } }
+.pair > * { min-width: 0; }
+.rc { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px 8px; }
+.rc__h { display: flex; align-items: center; gap: 10px; padding-bottom: 9px; }
+.rc__h b { font-size: 16.5px; font-weight: 600; }
+.rc__h .goto { margin-left: auto; }
+.rc__b { flex: 1; display: flex; flex-direction: column; }
+.rc__r { display: grid; grid-template-columns: 92px minmax(0, 1fr) max-content 64px 28px; align-items: center; gap: 12px; min-height: 55px; border-top: 1px solid var(--line); }
+.rc__r b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc__r p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.rc__r time, .rc__r small { font-size: 13.5px; color: var(--c-mut); font-variant-numeric: tabular-nums; }
+.rc__r .btn { width: 64px; padding: 0; }
+.rc__r small { text-align: center; }
+.rc__r.is-read p, .rc__r.is-read b { color: var(--c-mut); font-weight: 400; }
+.rc__x { display: grid; place-items: center; width: 28px; height: 28px; margin: 0 -8px 0 0; padding: 0; border: 0; border-radius: 6px;
+         background: none; color: var(--c-mut); cursor: pointer; }
+.rc__x:hover { background: var(--raised); color: var(--c-ink); }
+.rc__none { flex: 1; display: grid; place-items: center; margin: 0; min-height: 56px; border-top: 1px solid var(--line); color: var(--c-mut); }
+/* The tab fills the page to its edges: the people at the left, one conversation at the right. */
+.ch { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); background: var(--panel); margin: -20px -24px; }
+.ch__l { border-right: 1px solid var(--line); padding: 8px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+.ch__p { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 10px 12px;
+         border: 0; border-radius: 8px; background: none; color: var(--c-ink); font: inherit; text-align: left; cursor: pointer; }
+.ch__p:hover { background: var(--ink-tint); }
+.ch__p.sel { background: var(--raised); }
+.ch__p b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch__p time { font-size: 13.5px; color: var(--c-mut); font-variant-numeric: tabular-nums; justify-self: end; }
+.ch__p span:not(.unread) { font-size: 13.5px; line-height: 20px; color: var(--c-mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch__p .unread { justify-self: end; }
+.ch__t { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.ch__h { flex: none; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+.ch__h b { font-size: 16.5px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch__h small { flex: none; display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--c-mut); }
+.ch__m { flex: 1; min-height: 0; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+/* Note(yoochan.kim): a short conversation sits at the foot by this margin; justify-content: flex-end would put a long one's start out of reach. */
+.ch__m > :first-child { margin-top: auto; }
+.ch__m > * { flex: none; }
+.ch__d { align-self: center; font-size: 13.5px; color: var(--c-mut); }
+.mg { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; max-width: min(75%, 560px); }
+.mg p { margin: 0; padding: 9px 14px; border-radius: 12px 12px 12px 4px; background: var(--raised); line-height: 1.5;
+        white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+.mg.me { align-self: flex-end; align-items: flex-end; }
+.mg.me p { background: var(--c-ink); color: var(--panel); border-radius: 12px 12px 4px 12px; }
+.mg small { font-size: 13.5px; color: var(--c-mut); font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 10px; }
+.ch__i { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
+.ch__i textarea { flex: 1; min-width: 0; height: 36px; max-height: 124px; padding: 6px 12px; border: 1px solid var(--cap-line); border-radius: 8px;
+                  background: var(--cap); color: var(--c-ink); font: inherit; line-height: 22px; resize: none; }
+.ch__i textarea::placeholder { color: var(--c-mut); opacity: 1; }
+.ch__i textarea:focus { outline: none; border-color: var(--go); }
+.ch__i .btn { height: 36px; min-width: 72px; }
+.ch__none { grid-column: 1 / -1; display: grid; place-items: center; color: var(--c-mut); }
+.ch:not(.is-empty) .ch__none, .ch.is-empty > :not(.ch__none) { display: none; }
+.ch__back { display: none; }
+
+/* ================= contacts tab ================= */
+.ct { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px 4px; }
+.ct__h { display: flex; align-items: center; gap: 12px; min-height: 32px; padding-bottom: 12px; }
+.ct__h b { font-size: 16.5px; font-weight: 600; }
+.ct__h small { font-size: 13.5px; color: var(--c-mut); font-variant-numeric: tabular-nums; }
+.ct__h .btn--add { margin-left: auto; }
+.ct__r { display: grid; grid-template-columns: 180px minmax(0, 1fr) 160px minmax(0, 1.3fr) 56px; align-items: center; gap: 16px; min-height: 56px; border-top: 1px solid var(--line); }
+.ct__r--h { min-height: 36px; font-size: 13.5px; color: var(--c-mut); }
+.ct__k { display: flex; align-items: center; gap: 12px; padding: 0; min-height: 40px; border: 0; background: none; color: var(--c-ink); font: inherit; text-align: left; cursor: pointer; }
+.ct__k i { flex: none; width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid var(--c-fnt); display: grid; place-items: center; }
+.ct__k.on { font-weight: 700; }
+.ct__k.on i { border-color: var(--go); }
+.ct__k.on i::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--go); }
+.ct__k:disabled { color: var(--c-mut); cursor: default; }
+.ct__k:disabled i { opacity: 0.45; }
+.ct__p, .ct__w { font-variant-numeric: tabular-nums; }
+.ct__w, .ct__none { color: var(--c-mut); }
+.ct__r .btn { justify-self: end; }
+/* One contact in a dialog: each name over its field, and nothing between them but space. */
+.cf { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 16px; padding: 4px 0 8px; }
+.cf__f { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 13.5px; font-weight: 500; }
+.cf__f--all { grid-column: 1 / -1; }
+.cf .editor__input { height: 36px; border-radius: 8px; font-size: 15px; font-weight: 400; }
+.cf .segctl { height: 36px; }
+.cf .is-bad { border-color: var(--bad); }
+.cf__add { align-self: flex-start; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0; border: 0; background: none;
+           color: var(--go); font: inherit; font-weight: 600; cursor: pointer; }
+.modal__a .editor__danger .textbtn { flex: none; font-size: 13.5px; }
+.modal__a .editor__warn { word-break: keep-all; }
+.hr { display: grid; grid-template-columns: minmax(0, 1fr) 80px 8px 80px 28px; align-items: center; gap: 8px; }
+.hr .editor__input { text-align: center; font-variant-numeric: tabular-nums; }
+.hr .textbtn { color: var(--c-mut); justify-self: end; margin-right: -4px; }
+
 /* ================= clock tab ================= */
 .clockpanel { display: contents; }
 .ck { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
@@ -733,6 +834,11 @@ button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--slot); }
 .chrow { display: grid; grid-template-columns: minmax(110px, max-content) minmax(220px, 1fr) 128px minmax(0, 0.5fr) max-content;
          gap: 14px; align-items: center;
          padding: 11px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+/* Beside the chats a row has half the width: the empty column goes. */
+@media (min-width: 1280px) {
+  .pair .chrow { grid-template-columns: minmax(88px, max-content) minmax(0, 1fr) 116px max-content; }
+  .pair .chrow > :nth-child(4) { display: none; }
+}
 /* A name does not change with the state of the thing it names; the level and
    the key say what is happening. */
 .chrow__n { color: var(--c-ink); font-weight: 600; }
@@ -1630,6 +1736,39 @@ body.has-modal { overflow: hidden; }
   .dh--done .textbtn { margin-left: 26px; }
   .dh__more { margin: 0 0 0 26px; padding: 0; height: auto; }
   .dh-list > div { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+  .rc__h { padding-bottom: 12px; }
+  .rc__r { grid-template-columns: minmax(0, 1fr) 64px 28px; grid-template-areas: "n t x" "p k x"; gap: 4px 12px; min-height: 48px; padding: 10px 0; }
+  .rc__r b { grid-area: n; }
+  .rc__r p { grid-area: p; white-space: normal; }
+  .rc__r time { grid-area: t; text-align: center; white-space: nowrap; }
+  .rc__x { grid-area: x; }
+  .rc__r .btn, .rc__r small { grid-area: k; }
+  /* Note(yoochan.kim): the people, then the conversation in their place with a way back, never both. */
+  .ch { grid-template-columns: minmax(0, 1fr); margin: -16px; }
+  .ch__l { border: 0; }
+  .ch.is-open .ch__l, .ch:not(.is-open) .ch__t { display: none; }
+  .ch__p { padding: 12px 8px; }
+  .ch__p.sel { background: none; }
+  .ch__h { padding: 0 16px 0 8px; }
+  .ch__m { padding: 16px; }
+  .ch__i { padding: 12px 16px; }
+  .ch__back { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: none; color: var(--c-ink); padding: 0; }
+  .mg { max-width: 86%; }
+  .ct { padding: 16px 16px 4px; }
+  .ct__h { flex-wrap: wrap; }
+  .ct__h::after { content: ""; order: 2; flex-basis: 100%; margin-top: -12px; }
+  .ct__h small { order: 3; flex: 1; }
+  .ct__h .btn--auto { order: 4; }
+  .ct__r--h { display: none; }
+  .ct__r { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "k e" "n n" "w w"; gap: 2px 12px; padding: 10px 0; }
+  .ct__k { grid-area: k; }
+  .ct__r .btn { grid-area: e; }
+  .ct__w { grid-area: w; padding-left: 29px; }
+  .ct__n { grid-area: n; padding-left: 29px; }
+  .ct__p { grid-area: n; justify-self: end; }
+  .hr { grid-template-columns: 1fr 10px 1fr 28px; }
+  .hr .segctl { grid-column: 1 / -1; }
+  .hr + .hr { margin-top: 10px; }
 }
 /* Note(yoochan.kim): under 520px a song in the flow editor is two lines too: its number and name, then its length and level, × at the right. */
 @media (max-width: 520px) {

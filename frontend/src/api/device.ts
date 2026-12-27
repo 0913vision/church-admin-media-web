@@ -22,8 +22,8 @@ export interface ScheduledFlow extends Omit<ScheduleEntry, "weekdays"> {
   runnableToday: boolean;
 }
 
-const WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-const WEEKDAY_LABELS = ["월", "화", "수", "목", "금", "토", "일"];
+export const WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+export const WEEKDAY_LABELS = ["월", "화", "수", "목", "금", "토", "일"];
 
 export function asScheduledFlow(entry: ScheduleEntry, today: Date): ScheduledFlow {
   const days = entry.weekdays

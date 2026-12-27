@@ -31,19 +31,27 @@ import { LibraryPanel } from "./components/LibraryPanel.js";
 import { scaleFader } from "./components/faderScale.js";
 import { VolumeMoveControl } from "./components/VolumeMove.js";
 import { DevicesPanel } from "./components/DevicesPanel.js";
+import { ChatPanel } from "./components/ChatPanel.js";
+import { RecentChats } from "./components/RecentChats.js";
+import { ContactsPanel, DutyCard } from "./components/ContactsPanel.js";
+import { ContactEditor } from "./components/ContactEditor.js";
+import { newId, unconfirmed } from "../util/chat.js";
+import { LEAD } from "../util/contacts.js";
 
-type ViewKey = "overview" | "player" | "schedule" | "console" | "clock" | "devices" | "system" | "logs";
+type ViewKey = "overview" | "chat" | "player" | "schedule" | "console" | "contacts" | "devices" | "clock" | "system" | "logs";
 
 // Note(yoochan.kim): the machine and its logs are two tabs, not one. A log line is
 // long and there are hundreds of them, and sharing a page with the host's own
 // readings left it a few rows deep — the one panel nobody can use in a strip.
 const NAV: { key: ViewKey; label: string; icon: string }[] = [
   { key: "overview", label: "대시보드", icon: "grid" },
+  { key: "chat", label: "채팅", icon: "chat" },
   { key: "player", label: "재생기", icon: "audio" },
-  { key: "clock", label: "시계", icon: "clock" },
   { key: "schedule", label: "자동 진행", icon: "music" },
   { key: "console", label: "X32", icon: "sliders" },
+  { key: "contacts", label: "담당자", icon: "person" },
   { key: "devices", label: "기기", icon: "phone" },
+  { key: "clock", label: "시계", icon: "clock" },
   { key: "system", label: "시스템", icon: "cpu" },
   { key: "logs", label: "로그", icon: "logs" },
 ];
@@ -690,6 +698,51 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     clock: church,
     onOffset: (offsetSec) => write("clockOffsetSec", offsetSec),
   });
+  const openContact = (id: string): void => {
+    const setup = store.dashboard.device.contacts;
+    if (!setup) return;
+    const service = setup.services.find((each) => each.id === id);
+    const role = id === LEAD.id ? LEAD.role : service?.role;
+    const editor = new ContactEditor(id, setup);
+    const remove = el("button", { class: "textbtn textbtn--bad", type: "button", textContent: "삭제" });
+    remove.addEventListener("click", () =>
+      askFirst.open({
+        title: `‘${role}’ 담당자를 삭제하시겠습니까?`,
+        message: "이 담당 시간에는 총괄이 담당합니다.",
+        action: "삭제",
+        tone: "danger",
+        onAction: () => {
+          const latest = store.dashboard.device.contacts ?? setup;
+          confirm.close();
+          write("contacts", { ...latest, services: latest.services.filter((each) => each.id !== id) });
+        },
+      }));
+    const close = el("button", { class: "btn", type: "button", textContent: "닫기" });
+    close.addEventListener("click", () => confirm.close());
+    const save = el("button", { class: "btn btn--go", type: "button", textContent: "저장" });
+    save.addEventListener("click", () => {
+      // Note(yoochan.kim): onto the setup as it stands now, so what another screen saved meanwhile is kept.
+      const next = editor.save(store.dashboard.device.contacts ?? setup);
+      if (!next) return;
+      confirm.close();
+      write("contacts", next);
+    });
+    const left = el("span", { class: "editor__danger" }, [...(service ? [remove] : []), editor.warning]);
+    confirm.open(role ? `${role} 담당자` : "담당자 추가", editor.el, () => {}, [left, close, save], "md");
+  };
+  const contactsPanel = new ContactsPanel({
+    now: () => church.now(),
+    onChoose: (id) => guard(deviceApi.invoke({ command: "chooseContact", args: { id } })),
+    onEdit: openContact,
+    onAdd: () => openContact(newId()),
+  });
+  const confirmChat = (device: string, upTo: string): void =>
+    guard(deviceApi.invoke({ command: "confirmChat", args: { device, upTo } }));
+  const chatPanel = new ChatPanel({
+    onConfirm: confirmChat,
+    onSend: (device, id, text) => guard(deviceApi.invoke({ command: "sendChatTo", args: { device, id, text } })),
+  });
+  const navUnread = el("span", { class: "unread is-hidden" });
   const flowPanel = new FlowPanel({
     onStart: (flowId) => {
       scheduleApi.start(flowId).catch((err) => {
@@ -767,6 +820,15 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     go.addEventListener("click", () => setView(key));
     return go;
   };
+  const dutyCard = new DutyCard(goto("contacts"));
+  const recentChats = new RecentChats({
+    onConfirm: confirmChat,
+    onDismiss: (device, upTo) => guard(deviceApi.invoke({ command: "dismissChat", args: { device, upTo } })),
+    onOpen: (device) => {
+      chatPanel.open(device);
+      setView("chat");
+    },
+  }, goto("chat"));
 
   // Note(yoochan.kim): the desk's inputs — how many and what they are called —
   // come with the state, so rewiring or renaming one is a media-server change
@@ -908,27 +970,35 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
   const deckOnOverview = el("div", { class: "deck-slot" }, [dashDeck]);
   const deckOnPlayer = el("div", { class: "deck-slot deck-slot--wide" });
 
+  const chatAndDesk = el("div", { class: "pair" }, [
+    recentChats.el,
+    el("div", { class: "x32" }, [
+      el("div", { class: "x32__h" }, [
+        el("b", { textContent: "X32 콘솔" }),
+        el("span", { class: "x32__link" }, [x32Conn, x32Led]),
+        goto("console", true),
+      ]),
+      deskBands.el,
+      consoleStrip,
+    ]),
+  ]);
+
   const views: Record<ViewKey, HTMLElement> = {
     overview: el("section", { class: "view" }, [
       el("div", { class: "head" }, [
         deckOnOverview,
-        el("div", { class: "clock" }, [
-          el("div", { class: "clock__t" }, [el("span", { textContent: "교회 시각" }), goto("clock")]),
-          el("div", { class: "clock__b" }, [clockVal]),
-          topDate,
-          clockDrift,
+        el("div", { class: "ckcol" }, [
+          dutyCard.el,
+          el("div", { class: "clock" }, [
+            el("div", { class: "clock__t" }, [el("span", { textContent: "교회 시각" }), goto("clock")]),
+            el("div", { class: "clock__b" }, [clockVal]),
+            topDate,
+            clockDrift,
+          ]),
         ]),
       ]),
       flowPanel.el,
-      el("div", { class: "x32" }, [
-        el("div", { class: "x32__h" }, [
-          el("b", { textContent: "X32 콘솔" }),
-          el("span", { class: "x32__link" }, [x32Conn, x32Led]),
-          goto("console", true),
-        ]),
-        deskBands.el,
-        consoleStrip,
-      ]),
+      chatAndDesk,
       el("div", { class: "sum" }, [
         el("div", {}, [
           el("div", { class: "sum__t" }, [el("span", { textContent: "시스템" }), goto("system")]),
@@ -940,8 +1010,10 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
         ]),
       ]),
     ]),
+    chat: el("section", { class: "view" }, [chatPanel.el]),
+    contacts: el("section", { class: "view" }, [contactsPanel.el]),
     schedule: el("section", { class: "view" }, [schedulePanel.el, ...schedulePanel.below()]),
-    console: el("section", { class: "view" }, [consolePanel.el]),
+    console:el("section", { class: "view" }, [consolePanel.el]),
     clock: el("section", { class: "view" }, [clockPanel.el]),
     devices: el("section", { class: "view" }, [devicesPanel.el]),
     player: el("section", { class: "view" }, [
@@ -958,6 +1030,7 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     (Object.keys(views) as ViewKey[]).forEach((k) => views[k].classList.toggle("is-hidden", k !== key));
     // The one deck goes to the page being opened; see the note where the slots are made.
     (key === "player" ? deckOnPlayer : deckOnOverview).append(dashDeck);
+    if (key === "chat") chatPanel.shown();
     // A tab title takes a string and nothing else, so this one separator is a
     // character. A plain hyphen: no dashes anywhere a reader sees.
     document.title = `${NAV.find((entry) => entry.key === key)?.label ?? ""} - 미디어 관리자`;
@@ -975,6 +1048,7 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
       const button = el("button", { class: "nav__tab", type: "button" }, [
         icon(entry.icon, 15),
         el("span", { textContent: entry.label }),
+        ...(entry.key === "chat" ? [navUnread] : []),
       ]);
       button.addEventListener("click", () => {
         setView(entry.key);
@@ -1052,6 +1126,8 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     flowPanel.setNow(now);
     schedulePanel.setNow(now);
     renderHold();
+    recentChats.setToday(today());
+    chatPanel.setToday(today());
   });
 
   /** Shows why something did nothing, rather than leaving it looking broken. */
@@ -1091,6 +1167,13 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     deckTools.classList.toggle("is-hidden", !canMove);
     renderVolrow();
     devicesPanel.setCommands(link.commands.includes("grantDeviceAdmin"), link.commands.includes("forgetDevice"));
+    const hasChat = link.commands.includes("sendChatTo");
+    navButtons.get("chat")?.classList.toggle("is-hidden", !hasChat);
+    recentChats.el.classList.toggle("is-hidden", !hasChat);
+    chatAndDesk.classList.toggle("pair", hasChat);
+    const hasContacts = link.commands.includes("chooseContact");
+    navButtons.get("contacts")?.classList.toggle("is-hidden", !hasContacts);
+    dutyCard.el.classList.toggle("is-hidden", !hasContacts);
   };
 
   let songTitles = new Map<string, string>();
@@ -1123,6 +1206,36 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
   };
 
   let shownPresets: State["volumePresets"] | null = null;
+  // Note(yoochan.kim): a patch keeps what it did not change as the same object, so these redraw only on a change of their
+  // own, and a button is never swapped for a new one between a press and its release.
+  let shownChat: State["roomChat"] | null = null;
+  let shownDevices: State["devices"] | null = null;
+  let shownContacts: State["contacts"] | null = null;
+  let shownDuty: State["contact"] | null = null;
+  const renderPeople = ({ roomChat, devices, contact, contacts }: StatePatch): void => {
+    if (devices && devices !== shownDevices) {
+      shownDevices = devices;
+      chatPanel.setDevices(devices);
+    }
+    if (roomChat && roomChat !== shownChat) {
+      shownChat = roomChat;
+      const threads = roomChat.kind === "threads" ? roomChat.threads : [];
+      const waiting = threads.reduce((sum, thread) => sum + unconfirmed(thread), 0);
+      navUnread.textContent = String(waiting);
+      navUnread.classList.toggle("is-hidden", waiting === 0);
+      // Note(yoochan.kim): before the first heartbeat this computer's own day will do, or today's chats read as a date.
+      recentChats.setToday(today());
+      chatPanel.setToday(today());
+      recentChats.setThreads(threads);
+      chatPanel.setChat(roomChat);
+    }
+    if (contact && contacts && (contact !== shownDuty || contacts !== shownContacts)) {
+      shownDuty = contact;
+      shownContacts = contacts;
+      dutyCard.setOnDuty(contact);
+      contactsPanel.set(contacts, contact);
+    }
+  };
   const renderDevice = (patch: StatePatch): void => {
     const device = deviceOf(patch);
     if (!device.known) return;
@@ -1159,6 +1272,7 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
       mover.setPresets(shownPresets);
     }
     if (patch.devices) devicesPanel.setDevices(patch.devices);
+    renderPeople(patch);
 
     adminLocked = state.adminLock;
     // A state, not an instruction: this chip says what the gate is, and pressing

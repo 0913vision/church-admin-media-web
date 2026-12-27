@@ -27,6 +27,9 @@ const PATHS: Record<string, string> = {
   logs: '<path d="M4 4h16v16H4z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
   check: '<polyline points="4 12.5 9.5 18 20 6.5"/>',
   phone: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  back: '<path d="M20 12H4M11 5l-7 7 7 7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   // Note(yoochan.kim): drawn rather than typed. ✕, ↑ and ↓ are not in the shipped face,
   // so as characters they came from whatever font the machine had, at its height.

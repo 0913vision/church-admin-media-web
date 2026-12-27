@@ -134,6 +134,40 @@ class Contact(TypedDict):
     phone: str  # Number to call, already formatted for display
 
 
+# One weekly stretch of church time a contact is on duty for.
+ContactHours = TypedDict("ContactHours", {
+    "weekday": "str",  # The day it starts on: mon, tue, wed, thu, fri, sat, sun
+    "from": "str",  # Wall-clock start, HH:MM
+    "until": "str",  # Wall-clock end, HH:MM. At or before from is the next day; the same as from is refused.
+})
+
+
+class ServiceContact(TypedDict):
+    """The contact for one service, such as 수요예배."""
+    id: str  # Stable identifier, chosen by whoever adds it; anything but lead
+    role: str  # What they are the contact for, 1 to 20 characters, no two the same
+    person: ContactPerson
+    hours: list[ContactHours]  # When they are on duty by themselves. Empty means only when chosen by hand.
+
+
+class ContactSetup(TypedDict):
+    """
+    Everyone a client may tell the user to call. The lead (총괄) is a field of
+    its own because there is always one: on duty whenever nobody else is.
+    """
+    lead: Contact
+    services: list[ServiceContact]  # The others, in the order to show them, at most 20. No two may be on duty at one time.
+
+
+class ContactOnDuty(TypedDict):
+    """Who to call right now."""
+    id: str  # lead, or a service contact's id
+    role: str  # 총괄, or the service contact's role
+    name: str
+    phone: str
+    chosen: ContactChosen
+
+
 class FlowLock(TypedDict):
     """
     The window a flow holds the admin gate for. Every flow has one: a run that
@@ -269,6 +303,18 @@ class KnownDevice(TypedDict):
     firstSeen: str  # Instant it first connected
     lastSeen: str  # Instant it last connected or left
     connected: bool  # Whether it is connected now
+    showsChat: bool  # Whether it said at its last hello that it shows its person the chat: only such a device can be written to with sendChatTo, since anywhere else the message would never be read
+
+
+class ChatThread(TypedDict):
+    """
+    What one device and the broadcast room have written to each other, oldest
+    first, never empty.
+    """
+    device: str  # Device id, as in the devices attribute. Value to pass to sendChatTo, confirmChat and dismissChat.
+    name: str  # The device's name when the last message was written
+    offDashboard: bool  # Whether a person took it off the dashboard with dismissChat. False again once the device writes something new; the broadcast room writing leaves it as it is.
+    messages: list[ChatMessage]
 
 
 class AppVersions(TypedDict):
@@ -292,6 +338,40 @@ class VolumeMove(TypedDict):
     """
     to: float  # The level it ends at, 0-100, a whole number
     overMs: float  # How long the move takes, in milliseconds, 0 to 60000; 0 is at once
+
+
+class ContactPersonUnset(TypedDict):
+    """
+    Not given yet. Nobody can be called, so the lead is on duty through these
+    hours.
+    """
+    kind: Literal["unset"]
+
+
+class ContactPersonKnown(TypedDict):
+    """Somebody to call"""
+    kind: Literal["known"]
+    name: str  # 1 to 20 characters
+    phone: str  # 1 to 20 characters: digits, spaces, hyphens, brackets or a plus, shown as given
+
+
+"""Who a service's contact is."""
+ContactPerson = ContactPersonUnset | ContactPersonKnown
+
+
+class ContactChosenHours(TypedDict):
+    """By the hours: a service's contact in theirs, the lead outside them"""
+    kind: Literal["hours"]
+
+
+class ContactChosenHand(TypedDict):
+    """An admin chose them with chooseContact"""
+    kind: Literal["hand"]
+    until: str  # Instant the hours take over again: the next time anybody's open or close
+
+
+"""How the contact on duty came to be."""
+ContactChosen = ContactChosenHours | ContactChosenHand
 
 
 class DeskHoldHolding(TypedDict):
@@ -396,6 +476,69 @@ When a scheduled flow's gate opens again. Written as an intent rather than a
 copied time, so moving the music moves the gate with it.
 """
 ScheduleUntil = ScheduleUntilMusic | ScheduleUntilClock
+
+
+# Written on the device.
+ChatMessageDevice = TypedDict("ChatMessageDevice", {
+    "from": Literal["device"],
+    "id": "str",  # The id the device sent it under
+    "text": "str",
+    "at": "str",  # Instant it reached the server
+    "confirmed": "bool",  # Whether someone in the broadcast room has seen it: they confirmed it or wrote back
+})
+
+
+# Written in the broadcast room, on any admin's screen.
+ChatMessageRoom = TypedDict("ChatMessageRoom", {
+    "from": Literal["room"],
+    "id": "str",  # The id the screen sent it under
+    "text": "str",
+    "at": "str",  # Instant it reached the server
+})
+
+
+"""One message between a device and the broadcast room."""
+ChatMessage = ChatMessageDevice | ChatMessageRoom
+
+
+class OwnChatUnidentified(TypedDict):
+    """
+    This connection has not proved a device key, so the server cannot tell
+    whose messages it may see. sendChat is refused. A device that gave a key
+    gets its thread as soon as proveDevice succeeds.
+    """
+    kind: Literal["unidentified"]
+
+
+class OwnChatThread(TypedDict):
+    """
+    The device's messages, oldest first; an empty list is a device that has
+    written and been written nothing.
+    """
+    kind: Literal["thread"]
+    messages: list[ChatMessage]
+
+
+"""This connection's own chat with the broadcast room."""
+OwnChat = OwnChatUnidentified | OwnChatThread
+
+
+class RoomChatNotAdmin(TypedDict):
+    """
+    This connection is not an admin's, and other devices' messages are not
+    shown to it.
+    """
+    kind: Literal["notAdmin"]
+
+
+class RoomChatThreads(TypedDict):
+    """One thread per device that has messages, the one written in last first."""
+    kind: Literal["threads"]
+    threads: list[ChatThread]
+
+
+"""Every device's chat, as the broadcast room sees it."""
+RoomChat = RoomChatNotAdmin | RoomChatThreads
 
 
 class MusicEndUndecided(TypedDict):
@@ -858,7 +1001,11 @@ class State(TypedDict):
     fadeInMs: float  # How long a fade in takes, in milliseconds: the deck's play, and a run joining a track part-way. Set by an admin within its range and kept across restarts; a fade already under way keeps the length it began with.
     fadeOutMs: float  # How long a fade out takes, in milliseconds: the deck's pause, and the deck taken from a song that is playing. Set by an admin within its range and kept across restarts.
     devices: list[KnownDevice]  # Every device that has ever connected, one per key or, for a device without one, per name; most recently seen first, at most 100 — whether it is connected now, where from, when it was first and last seen, and whether it was granted admin. Kept across restarts. Read-only: devices are added by connecting and taken off by forgetDevice, and grantDeviceAdmin and revokeDeviceAdmin set admin.
+    chat: OwnChat  # What this connection's device and the broadcast room have written to each other. Per-connection, so it is only ever sent to the device whose chat it is. Messages are kept 30 days, across restarts, the last 300 of each device. Read-only: sendChat adds to it.
+    roomChat: RoomChat  # Every device's chat, for the broadcast room. Per-connection: an admin's connection gets every thread, on every change; any other gets notAdmin. Read-only: sendChatTo, confirmChat and dismissChat change it.
     appVersions: AppVersions  # Which version of the panel app the server has to give, for each device it is made for: what GET /apk/phone and GET /apk/tablet hand out. Read out of the APKs themselves and looked at again every few minutes, so a new release needs nothing but its APK. Read-only.
+    contact: ContactOnDuty  # Who to call right now, told again whenever it changes: a service's contact in their hours, the lead outside them, or whoever an admin chose. A client keeps the last one, since the screen that needs it most is the one shown when the server cannot be reached. Read-only: chooseContact changes it.
+    contacts: ContactSetup  # Everyone who may be on duty and their hours, written whole. Kept across restarts. Refused with invalidValue for a lead without a name and a number, two services by one id or role, or hours in which two would be on duty at once.
     countdownBuses: list[CountdownBus]  # Every X32 bus a countdown may be heard on, in the desk's order, and which it goes to: the count and its notices sound on those buses and nowhere else. Kept across restarts. Read-only: setCountdownBuses changes it.
     volumePresets: list[VolumeMove]  # Volume moves an admin keeps at hand, in the order to show them, at most 6 — each run with moveVolume. Kept across restarts.
 
@@ -888,7 +1035,11 @@ class StatePatch(TypedDict, total=False):
     fadeInMs: float  # How long a fade in takes, in milliseconds: the deck's play, and a run joining a track part-way. Set by an admin within its range and kept across restarts; a fade already under way keeps the length it began with.
     fadeOutMs: float  # How long a fade out takes, in milliseconds: the deck's pause, and the deck taken from a song that is playing. Set by an admin within its range and kept across restarts.
     devices: list[KnownDevice]  # Every device that has ever connected, one per key or, for a device without one, per name; most recently seen first, at most 100 — whether it is connected now, where from, when it was first and last seen, and whether it was granted admin. Kept across restarts. Read-only: devices are added by connecting and taken off by forgetDevice, and grantDeviceAdmin and revokeDeviceAdmin set admin.
+    chat: OwnChat  # What this connection's device and the broadcast room have written to each other. Per-connection, so it is only ever sent to the device whose chat it is. Messages are kept 30 days, across restarts, the last 300 of each device. Read-only: sendChat adds to it.
+    roomChat: RoomChat  # Every device's chat, for the broadcast room. Per-connection: an admin's connection gets every thread, on every change; any other gets notAdmin. Read-only: sendChatTo, confirmChat and dismissChat change it.
     appVersions: AppVersions  # Which version of the panel app the server has to give, for each device it is made for: what GET /apk/phone and GET /apk/tablet hand out. Read out of the APKs themselves and looked at again every few minutes, so a new release needs nothing but its APK. Read-only.
+    contact: ContactOnDuty  # Who to call right now, told again whenever it changes: a service's contact in their hours, the lead outside them, or whoever an admin chose. A client keeps the last one, since the screen that needs it most is the one shown when the server cannot be reached. Read-only: chooseContact changes it.
+    contacts: ContactSetup  # Everyone who may be on duty and their hours, written whole. Kept across restarts. Refused with invalidValue for a lead without a name and a number, two services by one id or role, or hours in which two would be on duty at once.
     countdownBuses: list[CountdownBus]  # Every X32 bus a countdown may be heard on, in the desk's order, and which it goes to: the count and its notices sound on those buses and nowhere else. Kept across restarts. Read-only: setCountdownBuses changes it.
     volumePresets: list[VolumeMove]  # Volume moves an admin keeps at hand, in the order to show them, at most 6 — each run with moveVolume. Kept across restarts.
 
@@ -1217,6 +1368,16 @@ class RevertLevelMatchArgs(TypedDict):
     pass
 
 
+class ChooseContactArgs(TypedDict):
+    """
+    Put somebody on duty by hand, until the hours next change. Choosing
+    whoever the hours give now puts the hours back in charge. Refused with
+    invalidValue for an id contacts does not have, or one whose person is
+    unset.
+    """
+    id: str  # lead, or a service contact's id
+
+
 class SetCountdownBusesArgs(TypedDict):
     """
     Choose the X32 buses a countdown is heard on, replacing the ones chosen
@@ -1280,6 +1441,56 @@ class ForgetDeviceArgs(TypedDict):
     id: str  # Device id from the devices attribute
 
 
+class SendChatArgs(TypedDict):
+    """
+    Write to the broadcast room. The message has arrived once chat carries its
+    id; the same id sent again changes nothing, so a client that heard nothing
+    back sends it again as it was. Taken while the admin lock is held. Refused
+    with invalidValue for an id not of 1-64 characters, a text empty or longer
+    than 500 characters once trimmed, or a connection whose chat is
+    unidentified.
+    """
+    id: str  # An id the client makes, new for each message, such as a UUID
+    text: str
+
+
+class SendChatToArgs(TypedDict):
+    """
+    Write to one device from the broadcast room, whether it wrote first or
+    not. Everything the device has written counts as confirmed. The same id
+    sent again changes nothing. Refused with invalidValue for an id or a text
+    sendChat would refuse, or a device not in the devices list or whose
+    showsChat is false.
+    """
+    device: str  # Device id from the devices attribute
+    id: str  # An id the client makes, new for each message, such as a UUID
+    text: str
+
+
+class ConfirmChatArgs(TypedDict):
+    """
+    Tell a device that its messages have been seen, up to and including one.
+    Naming the last one on the screen keeps a message that arrives as it is
+    pressed from counting as seen. Refused with invalidValue for a message
+    that is not in the device's thread or is not the device's own.
+    """
+    device: str  # Device id from the thread
+    upTo: str  # Id of the last message seen
+
+
+class DismissChatArgs(TypedDict):
+    """
+    Take a chat off the dashboard, on every screen of the broadcast room. Only
+    that: nothing is confirmed, the device is told nothing, and the chat stays
+    in roomChat with offDashboard true until the device writes again. Naming
+    the last message on the screen keeps one that arrives as it is pressed
+    from being missed: the chat then stays on. Refused with invalidValue for a
+    message that is not in the device's thread.
+    """
+    device: str  # Device id from the thread
+    upTo: str  # Id of the last message seen, the device's or the broadcast room's
+
+
 class MoveVolumeArgs(TypedDict):
     """
     Move the volume to a level over a stretch of time, the way a hand slides a
@@ -1330,7 +1541,11 @@ ATTRIBUTES: dict[str, dict] = {
     "fadeInMs": {"access": "rw", "permission": "admin", "range": (500, 10000)},
     "fadeOutMs": {"access": "rw", "permission": "admin", "range": (500, 10000)},
     "devices": {"access": "ro"},
+    "chat": {"access": "ro"},
+    "roomChat": {"access": "ro"},
     "appVersions": {"access": "ro"},
+    "contact": {"access": "ro"},
+    "contacts": {"access": "rw", "permission": "admin"},
     "countdownBuses": {"access": "ro"},
     "volumePresets": {"access": "rw", "permission": "admin"},
 }
@@ -1358,12 +1573,17 @@ COMMANDS: dict[str, dict] = {
     "applyLevelMatch": {"permission": "admin"},
     "cancelLevelMatch": {"permission": "admin"},
     "revertLevelMatch": {"permission": "admin"},
+    "chooseContact": {"permission": "admin"},
     "setCountdownBuses": {"permission": "admin"},
     "dismissDeskNote": {"permission": "admin"},
     "proveDevice": {"permission": "any"},
     "grantDeviceAdmin": {"permission": "admin"},
     "revokeDeviceAdmin": {"permission": "admin"},
     "forgetDevice": {"permission": "admin"},
+    "sendChat": {"permission": "any"},
+    "sendChatTo": {"permission": "admin"},
+    "confirmChat": {"permission": "admin"},
+    "dismissChat": {"permission": "admin"},
     "moveVolume": {"permission": "admin"},
 }
 
@@ -1393,6 +1613,7 @@ class HelloPayload(TypedDict):
     client: str  # Human-readable device name shown to the admin, e.g. '본당 태블릿'
     protocolVersion: float
     deviceKey: str | None  # The device's public key: an EC P-256 key as SPKI DER, base64, its private half kept where the app cannot read it out (Android Keystore). The device then proves it with proveDevice, and is known by it rather than by its name; until it does, it is not listed, and if it does not, it is listed by its name. Null, or left out by an app from before keys, for a device known by its name only.
+    showsChat: bool | None  # True when this client shows its person the chat attribute, so the broadcast room can write to it. Null, or left out, when it does not.
 
 
 class ReadPayload(TypedDict):
@@ -1416,7 +1637,7 @@ class ReadyPayload(TypedDict):
     attributes: list[str]  # Attributes this server implements. Hide controls for anything absent.
     commands: list[str]  # Commands this server implements. Hide controls for anything absent.
     songs: list[Song]  # Songs a user may select, with the names to show, in the order to show them. How many there are is the server's to say, so a client draws one control per entry rather than assuming a count — adding a song is then a server change alone. Fixed at boot.
-    contact: Contact  # Who a client should tell the user to call when something is broken. Fixed at boot.
+    contact: Contact  # Who a client should tell the user to call when something is broken: the contact attribute as this hello was answered.
     challenge: str  # 32 random bytes, base64, new for each connection: a device that gave a key at hello signs them with proveDevice. A device without a key ignores it.
 
 

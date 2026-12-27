@@ -116,6 +116,21 @@ repo speaks that model end to end rather than translating it.
   (`grantDeviceAdmin`/`revokeDeviceAdmin`, asked first) and 버전 미달 for one known only
   by its name. 삭제 at a row's end (`forgetDevice`, asked first, grey until pointed at as in
   곡 설정) only for a device not connected now, the one kind the media server takes off
+- **채팅** (`components/ChatPanel.ts`, `components/RecentChats.ts`, from the `roomChat`
+  attribute; the user, 2026-12-27): people write from the app, the broadcast room confirms,
+  answers or writes first (a device with no messages yet is listed when it `showsChat`).
+  The tab's yellow number counts what nobody has confirmed. On the dashboard × takes a chat
+  off (`dismissChat`) and confirms nothing. A reply is kept per device until it is back in
+  its conversation, so one refused is still in its box, and it goes again under the same id.
+  Hidden unless `ready.commands` has `sendChatTo`
+- **담당자** (`components/ContactsPanel.ts`, `components/ContactEditor.ts`, from `contact`
+  and `contacts`; the user, 2026-12-27): who the apps say to call. 총괄 is always there and
+  cannot be deleted; the others each have their hours. A press on a row is `chooseContact`,
+  자동으로 전환 the same for whoever the hours give. The dialog refuses what the media server
+  would, marking the box, and writes the whole setup onto the one of that moment. Hidden
+  unless `ready.commands` has `chooseContact`
+- The dashboard, top to bottom: the player with 현재 담당자 over the clock beside it, 자동
+  진행, 채팅 beside the X32 (one over the other under 1280px), 시스템 beside the log
 - **The X32 bands** (`components/DeskBands.ts`, in the X32 tab and the dashboard's X32
   card, from the `deskUse` attribute; the user, 2026-11-13): yellow (Atlassian's Banner
   warning, `--dh-warn`) while the server holds part of the desk, with the row whose
@@ -138,7 +153,7 @@ repo speaks that model end to end rather than translating it.
   skew from `ping.at` and everything on screen is drawn against that — the
   whole point of the offset is that local clocks disagree
 - Korean copy is 합쇼체 (~합니다, ~입니다, ~됩니다; questions ~하시겠습니까?), short,
-  and free of `·` (the user, 2026-11-07; the apps keep their own 해요체). Labels stay
+  and free of `·` (the user, 2026-11-07). Labels stay
   labels: no explanatory sentence trailing a control, and a field's placeholder is a
   noun (곡 선택), never an instruction
 

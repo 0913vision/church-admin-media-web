@@ -2,11 +2,11 @@ import { BLANK, el } from "../../util/dom.js";
 import { icon } from "../icons.js";
 import { timeField } from "./TimeField.js";
 import type { ScheduledTrack, SchedulePart, Track } from "../../protocol.js";
+import { WEEKDAY_KEYS } from "../../api/device.js";
 import type { FlowEntry, ScheduledFlow } from "../../api/device.js";
 import type { FlowDraft } from "./WeekView.js";
 import { countdownSpan, inOrder, lastSound, missingAudio, noticeLabel, noticesHeld } from "../../util/flow.js";
 
-const WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 // Note(yoochan.kim): how long a dropped song takes to settle into its slot, dnd-kit's 0.2s; the same as the rows' slide in styles.css.
 const SETTLE_MS = 200;
 // Note(yoochan.kim): Sunday first, matching the calendar next to this editor.
