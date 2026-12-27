@@ -1,7 +1,7 @@
 import { el } from "../../util/dom.js";
 import { icon } from "../icons.js";
-import { WEEKDAY_KEYS, WEEKDAY_LABELS } from "../../api/device.js";
-import { LEAD, hoursMeet } from "../../util/contacts.js";
+import { WEEKDAY_KEYS } from "../../api/device.js";
+import { LEAD, dayText, hoursMeet } from "../../util/contacts.js";
 import type { ContactHours, ContactPerson, ContactSetup, ServiceContact } from "../../protocol.js";
 
 /** The media server's own limits. */
@@ -102,6 +102,8 @@ export class ContactEditor {
     for (const row of this.rows) {
       const each = { weekday: row.day(), from: row.from.value, until: row.until.value };
       if (!each.weekday) return this.refuse("요일이 비어 있습니다", row.days);
+      const empty = [row.from, row.until].filter((box) => !box.value);
+      if (empty.length > 0) return this.refuse("시간이 비어 있습니다", ...empty);
       if (!CLOCK.test(each.from)) return this.refuse("시간이 올바르지 않습니다", row.from);
       if (!CLOCK.test(each.until) || each.until === each.from) return this.refuse("시간이 올바르지 않습니다", row.until);
       if (hours.some((before) => hoursMeet(before, each))) return this.refuse("담당 시간이 겹칩니다", row.from, row.until);
@@ -122,8 +124,8 @@ export class ContactEditor {
 
   private addRow(hours: ContactHours): void {
     let day = hours.weekday;
-    const days = el("div", { class: "segctl segctl--days" }, WEEKDAY_KEYS.map((key, at) => {
-      const pick = el("button", { class: key === day ? "on" : "", type: "button", textContent: WEEKDAY_LABELS[at]! });
+    const days = el("div", { class: "segctl segctl--days" }, WEEKDAY_KEYS.map((key) => {
+      const pick = el("button", { class: key === day ? "on" : "", type: "button", textContent: dayText(key) });
       pick.addEventListener("click", () => {
         day = key;
         for (const each of days.children) each.classList.toggle("on", each === pick);

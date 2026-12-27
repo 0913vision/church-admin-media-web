@@ -44,7 +44,11 @@ export function byHours(setup: ContactSetup, now: Date): string {
 export function hoursText(service: ServiceContact): string {
   if (service.hours.length === 0) return "직접 선택할 때만";
   return service.hours.map(({ weekday, from, until }) => {
-    const day = weekday === "sun" ? "주일" : (WEEKDAY_LABELS[WEEKDAY_KEYS.indexOf(weekday)] ?? weekday);
-    return `${day} ${from}–${until}`;
+    // Note(yoochan.kim): a space and joiners a line never breaks at, so many of them break only after a comma.
+    return `${dayText(weekday)}\u00a0${from}\u2060–\u2060${until}`;
   }).join(", ");
+}
+
+export function dayText(weekday: string): string {
+  return weekday === "sun" ? "주일" : (WEEKDAY_LABELS[WEEKDAY_KEYS.indexOf(weekday)] ?? weekday);
 }
