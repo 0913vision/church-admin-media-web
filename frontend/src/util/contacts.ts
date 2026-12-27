@@ -61,6 +61,12 @@ export function phoneShape(text: string): string {
   return [digits.slice(0, area), rest.slice(0, middle), rest.slice(middle)].filter(Boolean).join("-");
 }
 
+/** The number as it is kept: the digits alone, the dashes being only how it is shown (the user, 2026-12-27). */
+export function phoneKept(text: string): string {
+  const digits = text.replace(/[ -]/g, "");
+  return /^\d+$/.test(digits) ? digits : text;
+}
+
 export function dayText(weekday: string): string {
   return weekday === "sun" ? "주일" : (WEEKDAY_LABELS[WEEKDAY_KEYS.indexOf(weekday)] ?? weekday);
 }

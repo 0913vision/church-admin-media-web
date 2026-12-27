@@ -129,8 +129,8 @@ repo speaks that model end to end rather than translating it.
 - **담당자** (`components/ContactsPanel.ts`, `components/ContactEditor.ts`, from `contact`
   and `contacts`; the user, 2026-12-27): who the apps say to call. 총괄 is always there and
   cannot be deleted; the others each have their hours. A press on a row is `chooseContact`,
-  자동으로 전환 the same for whoever the hours give. A number takes its dashes by
-  itself (`phoneShape`). The dialog refuses what the media server
+  자동으로 전환 the same for whoever the hours give. A number is kept as digits
+  and takes its dashes where it is shown or typed (`phoneShape`). The dialog refuses what the media server
   would, marking the box, and writes the whole setup onto the one of that moment. Hidden
   unless `ready.commands` has `chooseContact`
 - The dashboard, top to bottom: the player with 현재 담당자 over the clock beside it, 자동

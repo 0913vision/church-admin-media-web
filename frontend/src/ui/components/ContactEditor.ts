@@ -1,7 +1,7 @@
 import { el } from "../../util/dom.js";
 import { icon } from "../icons.js";
 import { WEEKDAY_KEYS } from "../../api/device.js";
-import { LEAD, dayText, hoursMeet, phoneShape } from "../../util/contacts.js";
+import { LEAD, dayText, hoursMeet, phoneKept, phoneShape } from "../../util/contacts.js";
 import type { ContactHours, ContactPerson, ContactSetup, ServiceContact } from "../../protocol.js";
 
 /** The media server's own limits. */
@@ -89,7 +89,7 @@ export class ContactEditor {
   /** The setup with this contact in it, or nothing when something has to be put right first. */
   save(setup: ContactSetup): ContactSetup | undefined {
     this.clear();
-    const [name, phone] = [this.name.value.trim(), phoneShape(this.phone.value.trim())];
+    const [name, phone] = [this.name.value.trim(), phoneKept(this.phone.value.trim())];
     const lead = this.id === LEAD.id;
     // Note(yoochan.kim): a service may have nobody yet, both left empty; the lead may not.
     const unset = !lead && !name && !phone;
