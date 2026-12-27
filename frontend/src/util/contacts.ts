@@ -49,6 +49,18 @@ export function hoursText(service: ServiceContact): string {
   }).join(", ");
 }
 
+/** A Korean number with its dashes put in, as far as it is written: 010-1234-5678. Any other is left as it is. */
+export function phoneShape(text: string): string {
+  const digits = text.replace(/[ -]/g, "");
+  if (!/^\d{1,11}$/.test(digits)) return text;
+  // Note(yoochan.kim): 02 is the one area code of two digits, and 1588 and its like have none.
+  const area = !digits.startsWith("0") ? 0 : digits.startsWith("02") ? 2 : 3;
+  const rest = digits.slice(area);
+  if (rest.length > 8) return digits;
+  const middle = area === 0 || digits.startsWith("010") || rest.length > 7 ? 4 : 3;
+  return [digits.slice(0, area), rest.slice(0, middle), rest.slice(middle)].filter(Boolean).join("-");
+}
+
 export function dayText(weekday: string): string {
   return weekday === "sun" ? "주일" : (WEEKDAY_LABELS[WEEKDAY_KEYS.indexOf(weekday)] ?? weekday);
 }

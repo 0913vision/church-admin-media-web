@@ -1,7 +1,7 @@
 import { el } from "../../util/dom.js";
 import { icon } from "../icons.js";
 import { WEEKDAY_KEYS } from "../../api/device.js";
-import { LEAD, dayText, hoursMeet } from "../../util/contacts.js";
+import { LEAD, dayText, hoursMeet, phoneShape } from "../../util/contacts.js";
 import type { ContactHours, ContactPerson, ContactSetup, ServiceContact } from "../../protocol.js";
 
 /** The media server's own limits. */
@@ -69,8 +69,13 @@ export class ContactEditor {
     const person: ContactPerson = id === LEAD.id ? { kind: "known", ...setup.lead } : (service?.person ?? { kind: "unset" });
     this.role = this.field(service?.role ?? "");
     this.name = this.field(person.kind === "known" ? person.name : "");
-    this.phone = this.field(person.kind === "known" ? person.phone : "");
+    this.phone = this.field(person.kind === "known" ? phoneShape(person.phone) : "");
     this.phone.inputMode = "tel";
+    this.phone.addEventListener("input", () => {
+      // Note(yoochan.kim): only while writing at the end, as the clock boxes do.
+      if (this.phone.selectionStart === this.phone.value.length) this.phone.value = phoneShape(this.phone.value);
+    });
+    this.phone.addEventListener("blur", () => { this.phone.value = phoneShape(this.phone.value); });
 
     this.addHours = el("button", { class: "cf__add", type: "button" }, [icon("plus", 15), "시간 추가"]);
     this.addHours.addEventListener("click", () => this.addRow({ weekday: "", from: "", until: "" }));
@@ -84,7 +89,7 @@ export class ContactEditor {
   /** The setup with this contact in it, or nothing when something has to be put right first. */
   save(setup: ContactSetup): ContactSetup | undefined {
     this.clear();
-    const [name, phone] = [this.name.value.trim(), this.phone.value.trim()];
+    const [name, phone] = [this.name.value.trim(), phoneShape(this.phone.value.trim())];
     const lead = this.id === LEAD.id;
     // Note(yoochan.kim): a service may have nobody yet, both left empty; the lead may not.
     const unset = !lead && !name && !phone;
