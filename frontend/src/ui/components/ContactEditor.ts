@@ -88,21 +88,22 @@ export class ContactEditor {
     const lead = this.id === LEAD.id;
     // Note(yoochan.kim): a service may have nobody yet, both left empty; the lead may not.
     const unset = !lead && !name && !phone;
-    if (!unset && !name) return this.refuse("이름을 입력해 주십시오", this.name);
-    if (!unset && !isPhone(phone)) return this.refuse("전화번호를 확인해 주십시오", this.phone);
+    if (!unset && !name) return this.refuse("이름이 비어 있습니다", this.name);
+    if (!unset && !phone) return this.refuse("전화번호가 비어 있습니다", this.phone);
+    if (!unset && !isPhone(phone)) return this.refuse("전화번호가 올바르지 않습니다", this.phone);
     if (lead) return { ...setup, lead: { name, phone } };
 
     const role = this.role.value.trim();
     const others = setup.services.filter((each) => each.id !== this.id);
-    if (!role) return this.refuse("종류를 입력해 주십시오", this.role);
+    if (!role) return this.refuse("종류가 비어 있습니다", this.role);
     if (role === LEAD.role || others.some((each) => each.role === role)) return this.refuse("같은 종류가 있습니다", this.role);
 
     const hours: ContactHours[] = [];
     for (const row of this.rows) {
       const each = { weekday: row.day(), from: row.from.value, until: row.until.value };
-      if (!each.weekday) return this.refuse("요일을 선택해 주십시오", row.days);
-      if (!CLOCK.test(each.from)) return this.refuse("시간을 확인해 주십시오", row.from);
-      if (!CLOCK.test(each.until) || each.until === each.from) return this.refuse("시간을 확인해 주십시오", row.until);
+      if (!each.weekday) return this.refuse("요일이 비어 있습니다", row.days);
+      if (!CLOCK.test(each.from)) return this.refuse("시간이 올바르지 않습니다", row.from);
+      if (!CLOCK.test(each.until) || each.until === each.from) return this.refuse("시간이 올바르지 않습니다", row.until);
       if (hours.some((before) => hoursMeet(before, each))) return this.refuse("담당 시간이 겹칩니다", row.from, row.until);
       const taken = others.find((other) => other.hours.some((theirs) => hoursMeet(theirs, each)));
       if (taken) return this.refuse(`${taken.role} 시간과 겹칩니다`, row.from, row.until);
