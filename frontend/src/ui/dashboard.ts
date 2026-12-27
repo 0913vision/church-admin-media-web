@@ -708,7 +708,7 @@ export function renderDashboard(root: HTMLElement, onLoggedOut: () => void): voi
     remove.addEventListener("click", () =>
       askFirst.open({
         title: `‘${role}’ 담당자를 삭제하시겠습니까?`,
-        message: service?.hours.length ? "이 시간에는 총괄이 담당합니다." : "삭제한 담당자는 되돌릴 수 없습니다.",
+        message: service?.hours.length ? "이 시간에는 메인 담당자가 맡습니다." : "삭제한 담당자는 되돌릴 수 없습니다.",
         action: "삭제",
         tone: "danger",
         onAction: () => {

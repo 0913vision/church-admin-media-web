@@ -2,7 +2,7 @@ import type { ContactHours, ContactSetup, ServiceContact } from "../protocol.js"
 import { WEEKDAY_KEYS, WEEKDAY_LABELS } from "../api/device.js";
 
 /** The lead's id and role, which no other contact may take. */
-export const LEAD = { id: "lead", role: "총괄" } as const;
+export const LEAD = { id: "lead", role: "메인" } as const;
 
 const DAY_SEC = 86_400;
 const WEEK_SEC = 7 * DAY_SEC;

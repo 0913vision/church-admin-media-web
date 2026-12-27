@@ -127,7 +127,7 @@ repo speaks that model end to end rather than translating it.
   its conversation, so one refused is still in its box, and it goes again under the same id.
   Hidden unless `ready.commands` has `sendChatTo`
 - **담당자** (`components/ContactsPanel.ts`, `components/ContactEditor.ts`, from `contact`
-  and `contacts`; the user, 2026-12-27): who the apps say to call. 총괄 is always there and
+  and `contacts`; the user, 2026-12-27): who the apps say to call. 메인 is always there and
   cannot be deleted; the others each have their hours. A press on a row is `chooseContact`,
   자동으로 전환 the same for whoever the hours give. A number is kept as digits
   and takes its dashes where it is shown or typed (`phoneShape`). The dialog refuses what the media server
