@@ -1,6 +1,6 @@
 import { el } from "../../util/dom.js";
 import { hhmmOf } from "../../util/churchClock.js";
-import { LEAD, byHours, hoursText } from "../../util/contacts.js";
+import { LEAD, byHours, hoursText, phoneShape } from "../../util/contacts.js";
 import type { ContactOnDuty, ContactPerson, ContactSetup } from "../../protocol.js";
 
 const DAY_NAMES = ["주일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
@@ -21,7 +21,7 @@ export class DutyCard {
     this.who.replaceChildren(
       el("b", { textContent: contact.name }),
       el("span", { textContent: contact.role }),
-      el("em", { textContent: contact.phone }),
+      el("em", { textContent: phoneShape(contact.phone) }),
     );
   }
 }
@@ -79,7 +79,7 @@ export class ContactsPanel {
     return el("div", { class: "ct__r" }, [
       choose,
       el("span", { class: `ct__n${known ? "" : " ct__none"}`, textContent: known ? person.name : "지정 안 됨" }),
-      el("span", { class: "ct__p", textContent: known ? person.phone : "" }),
+      el("span", { class: "ct__p", textContent: known ? phoneShape(person.phone) : "" }),
       el("span", { class: "ct__w", textContent: hours }),
       edit,
     ]);
